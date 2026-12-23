@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ciel de nuit : quelques étoiles et un croissant de lune, en haut à droite -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="300dp" android:height="90dp" android:viewportWidth="300" android:viewportHeight="90">
+    <path android:fillColor="#CCFFFFFF" android:pathData="M66,16m-1.2,0a1.2,1.2 0,1 1,2.4 0a1.2,1.2 0,1 1,-2.4 0" />
+    <path android:fillColor="#CCFFFFFF" android:pathData="M150,10m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0" />
+    <path android:fillColor="#CCFFFFFF" android:pathData="M210,22m-1.4,0a1.4,1.4 0,1 1,2.8 0a1.4,1.4 0,1 1,-2.8 0" />
+    <path android:fillColor="#CCFFFFFF" android:pathData="M184,52m-1,0a1,1 0,1 1,2 0a1,1 0,1 1,-2 0" />
+    <path android:fillColor="#CCFFFFFF" android:pathData="M244,46m-1.1,0a1.1,1.1 0,1 1,2.2 0a1.1,1.1 0,1 1,-2.2 0" />
+    <path android:fillColor="#CCFFFFFF" android:pathData="M118,40m-0.9,0a0.9,0.9 0,1 1,1.8 0a0.9,0.9 0,1 1,-1.8 0" />
+    <path android:fillColor="#F3E6B3" android:pathData="M282,12a10,10 0,1 0,6 18a8,8 0,1 1,-6 -18z" />
+</vector>

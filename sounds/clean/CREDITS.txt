@@ -1,0 +1,32 @@
+Chants d'oiseaux — Agenda Mésange
+Extraits de 3 à 8 secondes, convertis en mp3 mono, volume normalisé.
+Versions débruitées (modifiées) : filtre passe-bande adapté à chaque espèce + réduction du bruit de fond (ffmpeg afftdn), script : debruitage.py.
+Tous proviennent de Wikimedia Commons, sous licence libre.
+
+mesange-bleue.mp3 : « CyanistesCaeruleusSongSlovakiaOlympusDM550.ogg » par SanoAK: Alexander Kürthy — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:CyanistesCaeruleusSongSlovakiaOlympusDM550.ogg
+rouge-gorge.mp3 : « Erithacus rubecula - European Robin XC510540.mp3 » par Marie-Lan Taÿ Pamart — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Erithacus_rubecula_-_European_Robin_XC510540.mp3
+charbonniere.mp3 : « Parus major - Great Tit XC129643.ogg » par Gavin Vella — CC BY-SA 3.0 — https://commons.wikimedia.org/wiki/File:Parus_major_-_Great_Tit_XC129643.ogg
+pinson.mp3 : « Fringilla coelebs - Common Chaffinch XC108344.mp3 » par Alexander Kurthy — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Fringilla_coelebs_-_Common_Chaffinch_XC108344.mp3
+moineau.mp3 : « House Sparrow (Passer domesticus) call.wav » par 7575u — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:House_Sparrow_(Passer_domesticus)_call.wav
+merle.mp3 : « Common Blackbird song (Turdus merula).ogg » par Diana Tudor — CC BY 4.0 — https://commons.wikimedia.org/wiki/File:Common_Blackbird_song_(Turdus_merula).ogg
+rougequeue.mp3 : « Phoenicurus ochruros - Black Redstart XC473243.mp3 » par Marie-Lan Taÿ Pamart — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Phoenicurus_ochruros_-_Black_Redstart_XC473243.mp3
+troglodyte.mp3 : « Troglodytes troglodytes - Eurasian Wren XC125791.ogg » par Dan Stowell — CC BY-SA 3.0 — https://commons.wikimedia.org/wiki/File:Troglodytes_troglodytes_-_Eurasian_Wren_XC125791.ogg
+bergeronnette.mp3 : « Motacilla alba - White Wagtail XC466458.mp3 » par Pascal Christe — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Motacilla_alba_-_White_Wagtail_XC466458.mp3
+chardonneret.mp3 : « Carduelis carduelis - European Goldfinch XC101463.mp3 » par Sander Pieterse — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Carduelis_carduelis_-_European_Goldfinch_XC101463.mp3
+bouvreuil.mp3 : « Pyrrhula pyrrhula - Eurasian Bullfinch XC531892.mp3 » par Mirko Tomasi — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Pyrrhula_pyrrhula_-_Eurasian_Bullfinch_XC531892.mp3
+sittelle.mp3 : « Sitta europaea - Eurasian Nuthatch XC500056.mp3 » par Alejandro G. — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Sitta_europaea_-_Eurasian_Nuthatch_XC500056.mp3
+verdier.mp3 : « Carduelis chloris song.ogg » par Hugo.arg — CC0 — https://commons.wikimedia.org/wiki/File:Carduelis_chloris_song.ogg
+accenteur.mp3 : « Prunella modularis - Dunnock XC47349.mp3 » par Sander Pieterse — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Prunella_modularis_-_Dunnock_XC47349.mp3
+geai.mp3 : « DM550GarrulusGlandariusCallSlovakia.ogg » par SanoAK:Alexander Kürthy — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:DM550GarrulusGlandariusCallSlovakia.ogg
+pic-epeiche.mp3 : « Great Spotted Woodpecker drum.ogg » par T.Voekler — CC BY-SA 3.0 — https://commons.wikimedia.org/wiki/File:Great_Spotted_Woodpecker_drum.ogg
+longue-queue.mp3 : « Aegithalos caudatus - Long-tailed Tit XC114614.mp3 » par Jonathon Jongsma — CC BY-SA 3.0 — https://commons.wikimedia.org/wiki/File:Aegithalos_caudatus_-_Long-tailed_Tit_XC114614.mp3
+martin-pecheur.mp3 : « Alcedo atthis - Common Kingfisher XC476785.mp3 » par Marie-Lan Taÿ Pamart — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Alcedo_atthis_-_Common_Kingfisher_XC476785.mp3
+huppe.mp3 : « Upupa epops - Eurasian Hoopoe XC108366.mp3 » par Alexander Kurthy — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Upupa_epops_-_Eurasian_Hoopoe_XC108366.mp3
+loriot.mp3 : « GoldenOriole OriolusOriolus song Slovakia OlympusDM550.ogg » par SanoAK: Alexander Kürthy — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:GoldenOriole_OriolusOriolus_song_Slovakia_OlympusDM550.ogg
+roitelet.mp3 : « RegulusRegulusSongSlovakiaOlympusLS11file0212.ogg » par SanoAK: Alexander Kürthy — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:RegulusRegulusSongSlovakiaOlympusLS11file0212.ogg
+hulotte.mp3 : « Strix aluco male.oga » par Vianney Bajart — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Strix_aluco_male.oga
+cheveche.mp3 : « Athene noctua - Little Owl XC431980.mp3 » par Joost van Bruggen — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Athene_noctua_-_Little_Owl_XC431980.mp3
+effraie.mp3 : « Tyto alba - Western Barn Owl XC345927.mp3 » par Luis Gracia — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Tyto_alba_-_Western_Barn_Owl_XC345927.mp3
+petit-duc.mp3 : « Otus scops - Eurasian Scops Owl XC554663.mp3 » par GESHORS Yann — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Otus_scops_-_Eurasian_Scops_Owl_XC554663.mp3
+grand-duc.mp3 : « Bubo bubo - Eurasian Eagle-Owl XC461330.mp3 » par Mirko Tomasi — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Bubo_bubo_-_Eurasian_Eagle-Owl_XC461330.mp3
+tengmalm.mp3 : « Aegolius funereus - Boreal Owl XC87190.mp3 » par Alexander Kurthy — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Aegolius_funereus_-_Boreal_Owl_XC87190.mp3

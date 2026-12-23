@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_desc">La branche du jour, l\'oiseau du moment et tes prochains événements</string>
+    <string name="garden_desc">Le jardin d\'observation : le visiteur du moment sur la mangeoire</string>
+</resources>

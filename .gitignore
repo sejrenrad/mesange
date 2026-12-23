@@ -1,0 +1,8 @@
+# Clé de signature de l'APK : jamais dans le dépôt
+android/mesange.keystore
+android/keystore.pass
+
+# Intermédiaires régénérables
+android/build/
+tools/.cache/
+tools/.fetch*.log

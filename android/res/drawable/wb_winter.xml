@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- fond du widget : teinte de la saison en haut, papier clair en bas -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="270" android:startColor="#E2EAF0" android:centerColor="#F9FBF5" android:centerY="0.62" android:endColor="#F9FBF5" />
+    <corners android:radius="24dp" />
+</shape>

@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget : la date, la branche du jour avec son oiseau, les prochains événements. Rempli par MesangeWidget.java. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/wb_summer">
+    <ImageView
+        android:id="@+id/w_sky"
+        android:layout_width="match_parent"
+        android:layout_height="90dp"
+        android:scaleType="fitEnd"
+        android:src="@drawable/w_sky"
+        android:visibility="gone"
+        android:contentDescription="@null" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="10dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:baselineAligned="true">
+            <TextView
+                android:id="@+id/w_day"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/young_serif"
+                android:fontFeatureSettings="lnum"
+                android:text="Mésange"
+                android:textColor="#1C2A21"
+                android:textSize="22sp"
+                android:maxLines="1" />
+            <TextView
+                android:id="@+id/w_month"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="7dp"
+                android:textColor="#2C6787"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:maxLines="1" />
+        </LinearLayout>
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="58dp"
+            android:layout_marginStart="-14dp"
+            android:layout_marginEnd="-14dp"
+            android:layout_marginTop="-4dp">
+            <ImageView
+                android:id="@+id/w_branch"
+                android:layout_width="match_parent"
+                android:layout_height="34dp"
+                android:layout_gravity="bottom"
+                android:scaleType="centerCrop"
+                android:src="@drawable/branch_chene_summer"
+                android:contentDescription="@null" />
+            <ImageView
+                android:id="@+id/w_bird"
+                android:layout_width="70dp"
+                android:layout_height="53dp"
+                android:layout_gravity="bottom|end"
+                android:layout_marginEnd="58dp"
+                android:layout_marginBottom="9dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/bird_mesange_bleue"
+                android:contentDescription="Oiseau du moment" />
+        </FrameLayout>
+        <LinearLayout
+            android:id="@+id/w_ev1"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:visibility="gone">
+            <ImageView
+                android:id="@+id/w_bar1"
+                android:layout_width="4dp"
+                android:layout_height="16dp"
+                android:src="@drawable/w_bar"
+                android:contentDescription="@null" />
+            <TextView
+                android:id="@+id/w_when1"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:textColor="#55665A"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:maxLines="1" />
+            <TextView
+                android:id="@+id/w_title1"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:textColor="#1C2A21"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/w_ev2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:visibility="gone">
+            <ImageView
+                android:id="@+id/w_bar2"
+                android:layout_width="4dp"
+                android:layout_height="16dp"
+                android:src="@drawable/w_bar"
+                android:contentDescription="@null" />
+            <TextView
+                android:id="@+id/w_when2"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:textColor="#55665A"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:maxLines="1" />
+            <TextView
+                android:id="@+id/w_title2"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:textColor="#1C2A21"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/w_ev3"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:visibility="gone">
+            <ImageView
+                android:id="@+id/w_bar3"
+                android:layout_width="4dp"
+                android:layout_height="16dp"
+                android:src="@drawable/w_bar"
+                android:contentDescription="@null" />
+            <TextView
+                android:id="@+id/w_when3"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:textColor="#55665A"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:maxLines="1" />
+            <TextView
+                android:id="@+id/w_title3"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:textColor="#1C2A21"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+        </LinearLayout>
+        <TextView
+            android:id="@+id/w_empty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Rien de prévu : profite de ta journée !"
+            android:textColor="#55665A"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end" />
+        <TextView
+            android:id="@+id/w_bird_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="#55665A"
+            android:textSize="11sp"
+            android:textStyle="italic"
+            android:maxLines="1"
+            android:ellipsize="end" />
+    </LinearLayout>
+</FrameLayout>
