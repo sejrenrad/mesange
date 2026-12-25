@@ -6,3 +6,7 @@ android/keystore.pass
 android/build/
 tools/.cache/
 tools/.fetch*.log
+
+# Captures et essais de travail
+tools/.tmp/
+tools/.shots/
