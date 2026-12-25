@@ -1,0 +1,79 @@
+name: Build APK
+
+# Builds the Android app on every push to main, on demand, and for version tags.
+# The APK is attached to the run (Actions > Build APK > Artifacts).
+# A tag such as v1.18.1 also creates a release, only if the signing key is set.
+#
+# Optional repository secrets, to sign with the real key:
+#   KEYSTORE_BASE64    base64 of android/mesange.keystore
+#   KEYSTORE_PASSWORD  content of android/keystore.pass
+# Without them a throwaway key is used: fine for a try, but that APK cannot
+# update an app that was signed with the real key.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      signed: ${{ steps.key.outputs.signed }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install the Android SDK packages
+        run: |
+          sdk="$RUNNER_TEMP/android-sdk"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" \
+            "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
+          test -f "$sdk/platforms/android-34/android.jar"
+          test -x "$sdk/build-tools/34.0.0/aapt2"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+
+      - name: Restore the signing key
+        id: key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/mesange.keystore
+            printf '%s' "$KEYSTORE_PASSWORD" > android/keystore.pass
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No signing key set: this APK is signed with a throwaway key."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build
+        run: ./android/build-apk.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AgendaMesange
+          path: AgendaMesange.apk
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') && needs.build.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: gh run download ${{ github.run_id }} --repo "$GITHUB_REPOSITORY" --name AgendaMesange
+      - run: gh release create "$GITHUB_REF_NAME" AgendaMesange.apk --repo "$GITHUB_REPOSITORY" --title "Agenda Mésange $GITHUB_REF_NAME" --generate-notes

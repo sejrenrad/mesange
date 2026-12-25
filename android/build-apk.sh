@@ -6,8 +6,7 @@ cd "$(dirname "$0")"
 SDK=${ANDROID_HOME:-$HOME/Android/Sdk}
 BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
 JAR=$(ls -d "$SDK"/platforms/* | sort -V | tail -1)/android.jar
-VERSION_CODE=${VERSION_CODE:-1}
-VERSION_NAME=${VERSION_NAME:-1.0}
+. ./version.sh
 
 rm -rf build && mkdir -p build/gen build/classes build/assets/fonts
 
