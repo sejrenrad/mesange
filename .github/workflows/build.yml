@@ -1,0 +1,117 @@
+# Tests the app in both languages, draws every picture (icon, birds, branches, screenshots), builds the APK,
+# releases it when the version number (android/version.sh) is new, and puts the website and the browser version online.
+name: Build
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "build-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
+
+jobs:
+  pictures:
+    name: Icon, drawings and screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick pngquant > /dev/null
+      - run: sh tools/images.sh
+      - run: ./build.sh
+      # The READMEs and the website show these pictures: they always match the current app.
+      - run: node tools/screenshots.mjs
+      - run: sh tools/site.sh
+      - uses: actions/upload-artifact@v7
+        with: { name: drawings, path: "android/res/drawable-nodpi\nandroid/res/mipmap-xxxhdpi", if-no-files-found: error }
+      - uses: actions/upload-artifact@v7
+        with: { name: screenshots, path: screenshots, if-no-files-found: error }
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: _site }
+
+  test:
+    name: Tests (${{ matrix.lang }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix: { lang: [en-GB, en-US, de-DE, fr-FR] }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: node tools/check_english.js
+      - run: ./build.sh
+      - run: node tools/test_app.mjs ${{ matrix.lang }}
+
+  build:
+    name: Build the APK
+    needs: pictures
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs: { version: "${{ steps.version.outputs.version }}", signed: "${{ steps.key.outputs.signed }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/download-artifact@v8
+        with: { name: drawings, path: android/res }
+      - name: Android SDK
+        run: |
+          sdk="$RUNNER_TEMP/android-sdk"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk" "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
+          test -f "$sdk/platforms/android-34/android.jar"
+          test -x "$sdk/build-tools/34.0.0/aapt2"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+      - id: version
+        run: . android/version.sh && echo "version=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+      # Without the real key, build-apk.sh makes a temporary one: that APK is only for testing and is never released.
+      - name: Signing key
+        id: key
+        if: github.event_name != 'pull_request'
+        env: { KEY: "${{ secrets.SIGNING_KEY }}", PASSWORD: "${{ secrets.SIGNING_KEY_PASSWORD }}" }
+        run: |
+          if [ -z "$KEY" ] || [ -z "$PASSWORD" ]; then echo "::notice::No SIGNING_KEY and SIGNING_KEY_PASSWORD secrets: test APK only, nothing will be released."; exit 0; fi
+          (umask 077; printf '%s' "$KEY" | base64 -d > android/mesange.keystore; printf '%s' "$PASSWORD" > android/keystore.pass)
+          echo "signed=yes" >> "$GITHUB_OUTPUT"
+      - run: ./android/build-apk.sh
+      - name: Forget the key
+        if: always()
+        run: rm -f android/mesange.keystore android/keystore.pass
+      # Android refuses an update that is not signed with the same key.
+      - name: Check the signature
+        if: steps.key.outputs.signed == 'yes'
+        run: |
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs AgendaMesange.apk \
+            | grep -q b37c012896aac5d30d8d813db35801e649e0d7a3e86d4d0909202b4253595f08 || { echo "::error::This is not the usual key."; exit 1; }
+      - uses: actions/upload-artifact@v7
+        with: { name: AgendaMesange, path: AgendaMesange.apk, if-no-files-found: error }
+
+  release:
+    name: Release
+    needs: [test, build]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.outputs.signed == 'yes'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: AgendaMesange }
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", V: "v${{ needs.build.outputs.version }}" }
+        run: |
+          if gh release view "$V" > /dev/null 2>&1; then echo "::notice::$V is already released. Raise both numbers in android/version.sh to release another one."; exit 0; fi
+          sha256sum AgendaMesange.apk | tee AgendaMesange.apk.sha256
+          gh release create "$V" AgendaMesange.apk AgendaMesange.apk.sha256 --target "$GITHUB_SHA" --title "Agenda Mésange ${V#v}" --generate-notes \
+            --notes "Download **AgendaMesange.apk** on your phone (Android 8.1 or later) and open it. It installs over an earlier version and keeps your events. English and French: the app follows your phone."
+
+  website:
+    name: Website
+    needs: [pictures, test, release]
+    # Also goes online when there was nothing to release, but never after a failed test or release.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.pictures.result == 'success' && needs.test.result == 'success' && needs.release.result != 'failure' }}
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.pages.outputs.page_url }}" }
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5

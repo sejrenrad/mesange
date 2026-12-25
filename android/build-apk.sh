@@ -1,12 +1,13 @@
 #!/bin/sh
 # Construit AgendaMesange.apk à partir de ../agenda.html (même page que l'artifact).
-# Prérequis : Android SDK (build-tools + une plateforme), JDK, python3, zip.
+# Prérequis : Android SDK (build-tools + une plateforme), JDK, python3, zip ; et ceux de tools/images.sh la première fois.
 set -e
 cd "$(dirname "$0")"
 SDK=${ANDROID_HOME:-$HOME/Android/Sdk}
 BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
 JAR=$(ls -d "$SDK"/platforms/* | sort -V | tail -1)/android.jar
 . ./version.sh
+[ -d res/drawable-nodpi ] && [ -f res/mipmap-xxxhdpi/ic_fg.png ] || sh ../tools/images.sh
 
 rm -rf build && mkdir -p build/gen build/classes build/assets/fonts
 

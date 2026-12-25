@@ -1,4 +1,4 @@
-<p align="center"><img src="pwa/icon-192.png" width="96" alt=""></p>
+<p align="center"><img src="https://sejrenrad.github.io/mesange/icon.png" width="120" alt=""></p>
 
 <h1 align="center">Agenda Mésange</h1>
 
@@ -8,14 +8,16 @@ A calm calendar for your phone, where a different bird lands on the branch every
 
 No ads, no account, no tracking. It runs in a browser, installs as a web app, and exists as an Android app. It speaks English and French and follows your phone's language.
 
+**[See the website](https://sejrenrad.github.io/mesange/)** · **[Open it in your browser](https://sejrenrad.github.io/mesange/app/)** · **[Download for Android](../../releases/latest/download/AgendaMesange.apk)** · [all versions](../../releases)
+
 <p align="center">
-<img src="docs/screenshots/en/day.webp" width="190" alt="Day view">
-<img src="docs/screenshots/en/week.webp" width="190" alt="Week view">
-<img src="docs/screenshots/en/month.webp" width="190" alt="Month view">
-<img src="docs/screenshots/en/year.webp" width="190" alt="Year view">
-<img src="docs/screenshots/en/notebook.webp" width="190" alt="Bird notebook">
-<img src="docs/screenshots/en/bird.webp" width="190" alt="Bird of the day">
-<img src="docs/screenshots/en/dark.webp" width="190" alt="Dark theme">
+<img src="https://sejrenrad.github.io/mesange/screenshots/en/day.webp" width="190" alt="Day view">
+<img src="https://sejrenrad.github.io/mesange/screenshots/en/week.webp" width="190" alt="Week view">
+<img src="https://sejrenrad.github.io/mesange/screenshots/en/month.webp" width="190" alt="Month view">
+<img src="https://sejrenrad.github.io/mesange/screenshots/en/year.webp" width="190" alt="Year view">
+<img src="https://sejrenrad.github.io/mesange/screenshots/en/notebook.webp" width="190" alt="Bird notebook">
+<img src="https://sejrenrad.github.io/mesange/screenshots/en/bird.webp" width="190" alt="Bird of the day">
+<img src="https://sejrenrad.github.io/mesange/screenshots/en/dark.webp" width="190" alt="Dark theme">
 </p>
 
 ## What it does
@@ -32,11 +34,13 @@ No ads, no account, no tracking. It runs in a browser, installs as a web app, an
 
 No account, no ads, no tracking. Events stay on the device, and can be exported to a file and imported again. The Android app does not ask for internet access. The web version loads its fonts from Google Fonts.
 
-## Get the Android app
+## Install it on a phone
 
-Android 8.1 or later. The **Build APK** workflow builds the app on every push: open the [latest runs](../../actions/workflows/apk.yml), pick one, and download `AgendaMesange` under *Artifacts*.
+1. On your phone, download `AgendaMesange.apk` with the link above and open it.
+2. Android asks once for permission to install apps from the app that opens the file: allow it, then go back.
+3. Tap “Install”. If Play Protect says the developer is unknown, that is normal for an app that does not come from the Play Store: “More details”, then “Install anyway”.
 
-Unless the signing key is set in the repository secrets, that APK is signed with a throwaway key. It is fine for a try, but it cannot replace an app signed with another key: Android asks to uninstall first, which erases its events. Export a backup before.
+A newer version installs over the old one and keeps your events. You need Android 8.1 or later. On an iPhone, open the browser version in Safari, then Share and “Add to Home Screen”.
 
 ## Read more
 

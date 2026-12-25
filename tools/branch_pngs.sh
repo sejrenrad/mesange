@@ -36,7 +36,7 @@ setTimeout(async () => {
 i=h.rfind('</body>')
 open(T+'/p.html','w').write(h[:i]+'<script>'+js+'</script>'+h[i:])
 P
-timeout 300 chromium-browser --headless --disable-gpu --window-size=1100,900 --virtual-time-budget=60000 --dump-dom "file://$PWD/$T/p.html" 2>/dev/null > $T/dom.html
+timeout 300 sh tools/chrome.sh --window-size=1100,900 --virtual-time-budget=60000 --dump-dom "file://$PWD/$T/p.html" 2>/dev/null > $T/dom.html
 python3 - "$T" <<'P'
 import sys,re,base64,html
 T=sys.argv[1]

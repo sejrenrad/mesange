@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mésange · a calm calendar with a bird a day</title>
+<meta name="description" content="A calm calendar for your phone, where a different bird lands on the branch every day. English and French, no ads, no account. For Android and in your browser.">
+<meta property="og:title" content="Mésange">
+<meta property="og:description" content="A calm calendar where a different bird lands on the branch every day. No ads, no account.">
+<meta property="og:image" content="https://sejrenrad.github.io/mesange/icon.png">
+<meta name="theme-color" content="#E8EFE0">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{--sky:#E8EFE0;--page:#FCFDF9;--ink:#1C2A21;--soft:#53625A;--line:#D9E2D2;--blue:#2C6787;--onblue:#fff;--bezel:#15201A}
+@media(prefers-color-scheme:dark){:root{--sky:#101A15;--page:#17231D;--ink:#EDF3EA;--soft:#A9B8AE;--line:#2B3B32;--blue:#8CC4E2;--onblue:#0E1A22;--bezel:#33463B}}
+*{box-sizing:border-box}
+html{background:var(--page);color:var(--ink);font:400 18px/1.55 "Nunito Sans",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{margin:0;overflow-x:clip}
+a{color:inherit}img{display:block;max-width:100%}
+.in{max-width:1100px;margin:0 auto;padding:0 22px}
+h1,h2{font-family:"Young Serif",Georgia,serif;font-weight:400;line-height:1.12;margin:0;text-wrap:balance}
+h1{font-size:clamp(46px,8vw,76px)}h2{font-size:clamp(28px,4vw,38px)}
+header{background:var(--sky)}
+.langs{display:flex;justify-content:flex-end;gap:4px;padding-top:12px}
+.langs button{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border:0;background:none;color:var(--soft);cursor:pointer}
+.langs button[aria-pressed=true]{color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:64px;align-items:end}
+.say{align-self:center;padding:8px 0 150px}
+.icon{width:104px;height:104px;margin-bottom:18px}
+.pitch{font-size:23px;line-height:1.4;max-width:27ch;margin:14px 0 0;text-wrap:pretty}
+.go{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0 12px}
+.btn{display:inline-flex;align-items:center;min-height:54px;padding:0 26px;border-radius:27px;font-weight:700;text-decoration:none;background:var(--blue);color:var(--onblue)}
+.btn.alt{background:var(--page);color:var(--ink)}
+:is(.btn,button,a,.shots):focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.note{font-size:16px;color:var(--soft);margin:0}
+.phone{width:336px;height:690px;padding:9px;border-radius:42px;background:var(--bezel);margin-bottom:-90px;position:relative;z-index:2}
+.phone iframe{width:100%;height:100%;border:0;border-radius:34px;background:var(--sky)}
+/* la branche de la saison, avec un oiseau qui change à chaque visite */
+.branch{position:relative;height:74px;margin-top:-74px;background:left bottom/986px 74px no-repeat;pointer-events:none}
+.branch img{position:absolute;left:min(430px,calc(100% - 150px));bottom:31px;width:112px}
+section.in{padding-top:72px}
+section.first{padding-top:120px}
+.shots{display:flex;gap:18px;overflow-x:auto;padding:26px 22px 20px;margin:0 -22px;scroll-snap-type:x proximity;scroll-padding:22px}
+.shots figure{margin:0;flex:0 0 212px;scroll-snap-align:start}
+.shots img{width:212px;height:auto;border-radius:22px;border:1px solid var(--line)}
+.shots figcaption{font-size:16px;color:var(--soft);margin-top:8px}
+.birds{background:var(--sky);margin-top:72px;padding:64px 0}
+.birds p{max-width:60ch;margin:14px 0 0}
+.row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:30px 18px;margin:36px 0 0;padding:0;list-style:none;text-align:center;font-size:16px;line-height:1.3}
+.row img{width:min(100%,150px);margin:0 auto 8px}
+.why{display:grid;grid-template-columns:1fr 1fr;gap:26px 56px;margin-top:28px}
+.why p{margin:0}.why b,.steps b{display:block;font-size:19px}
+.steps{margin:24px 0 0;padding-left:1.3em;max-width:68ch}.steps li{margin:10px 0;padding-left:6px}
+footer{margin-top:80px;border-top:1px solid var(--line);padding:26px 0 48px;font-size:16px;color:var(--soft)}
+@media(max-width:880px){.hero{grid-template-columns:minmax(0,1fr);gap:0}.phone{display:none}.say{padding-bottom:130px}section.first{padding-top:56px}.row{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}.why{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="in">
+<div class="langs" role="group" aria-label="Language"><button type="button" data-l="en">English</button><button type="button" data-l="fr">Français</button></div>
+<div class="hero">
+<div class="say">
+<img class="icon" src="icon.png" width="104" height="104" alt="">
+<h1>Mésange</h1>
+<p class="pitch" data-fr="Un agenda tranquille, où un oiseau différent se pose chaque jour sur la branche.">A calm calendar, where a different bird lands on the branch every day.</p>
+<div class="go"><a class="btn" href="https://github.com/sejrenrad/mesange/releases/latest/download/AgendaMesange.apk" data-fr="Télécharger pour Android">Download for Android</a><a class="btn alt" data-app href="app/" data-fr="Ouvrir dans le navigateur">Open in your browser</a></div>
+<p class="note" data-fr="Android 8.1 ou plus récent, 18 Mo. Gratuit, sans publicité ni compte.">Android 8.1 or later, 18 MB. Free, no ads, no account.</p>
+</div>
+<div class="phone"><iframe title="Mésange" loading="lazy"></iframe></div>
+</div>
+</div>
+<div class="in"><div class="branch"><img alt=""></div></div>
+</header>
+<main>
+<section class="first in">
+<h2 data-fr="Vos journées, d'un coup d'œil">Your days at a glance</h2>
+<div class="shots" tabindex="0" role="region" aria-label="Screenshots">
+<figure><img data-v="day" width="585" height="1266" alt=""><figcaption data-fr="Le jour">Day</figcaption></figure>
+<figure><img data-v="week" width="585" height="1266" alt=""><figcaption data-fr="La semaine">Week</figcaption></figure>
+<figure><img data-v="month" width="585" height="1266" alt=""><figcaption data-fr="Le mois">Month</figcaption></figure>
+<figure><img data-v="year" width="585" height="1266" alt=""><figcaption data-fr="L'année">Year</figcaption></figure>
+<figure><img data-v="bird" width="585" height="1266" alt=""><figcaption data-fr="L'oiseau du jour">The bird of the day</figcaption></figure>
+<figure><img data-v="notebook" width="585" height="1266" alt=""><figcaption data-fr="Le carnet">The notebook</figcaption></figure>
+<figure><img data-v="dark" width="585" height="1266" alt=""><figcaption data-fr="Le thème sombre">The dark theme</figcaption></figure>
+</div>
+</section>
+<div class="birds"><div class="in">
+<h2 data-fr="159 oiseaux à rencontrer">159 birds to meet</h2>
+<p data-fr="Touchez l'oiseau du jour pour l'écouter chanter et le garder dans votre carnet. Certains sont rares, et les chouettes ne viennent que le soir. La branche aussi change : 49 arbres et plantes suivent les saisons.">Tap the bird of the day to hear it sing and keep it in your notebook. Some are rare, and owls only come in the evening. The branch changes too: 49 trees and plants follow the seasons.</p>
+<ul class="row">
+<li><img data-b="mesange_bleue" alt=""><span data-fr="Mésange bleue">Blue tit</span></li>
+<li><img data-b="rouge_gorge" alt=""><span data-fr="Rouge-gorge familier">European robin</span></li>
+<li><img data-b="martin_pecheur" alt=""><span data-fr="Martin-pêcheur d'Europe">Common kingfisher</span></li>
+<li><img data-b="huppe" alt=""><span data-fr="Huppe fasciée">Eurasian hoopoe</span></li>
+<li><img data-b="chardonneret" alt=""><span data-fr="Chardonneret élégant">European goldfinch</span></li>
+<li><img data-b="macareux" alt=""><span data-fr="Macareux moine">Atlantic puffin</span></li>
+<li><img data-b="pic_epeiche" alt=""><span data-fr="Pic épeiche">Great spotted woodpecker</span></li>
+<li><img data-b="effraie" alt=""><span data-fr="Effraie des clochers">Barn owl</span></li>
+<li><img data-b="bouvreuil" alt=""><span data-fr="Bouvreuil pivoine">Eurasian bullfinch</span></li>
+<li><img data-b="loriot" alt=""><span data-fr="Loriot d'Europe">Golden oriole</span></li>
+</ul>
+</div></div>
+<section class="in">
+<h2 data-fr="Simple à vivre">Easy to live with</h2>
+<div class="why">
+<p><b data-fr="Écrivez comme vous parlez">Write it as you would say it</b><span data-fr="« Dentiste mardi 14h » suffit : le jour et l'heure se remplissent tout seuls.">“Dentist Tuesday 2pm” is enough: the day and time fill themselves in.</span></p>
+<p><b data-fr="Vos événements restent chez vous">Your events stay with you</b><span data-fr="Ils sont enregistrés sur votre appareil, sans compte ni pistage. L'appli Android ne demande même pas l'accès à internet.">They are saved on your device, with no account and no tracking. The Android app does not even ask for internet access.</span></p>
+<p><b data-fr="Avec les agendas du téléphone">Works with your phone's calendars</b><span data-fr="Sur Android, elle affiche aussi vos autres agendas, si vous le voulez, et vous prévient avec un chant d'oiseau.">On Android it can also show your other calendars, and it reminds you with a bird song.</span></p>
+<p><b data-fr="Jours fériés de dix pays">Public holidays for ten countries</b><span data-fr="Et les vacances scolaires françaises, zones A, B et C. L'appli parle français et anglais, selon la langue du téléphone.">French school holidays too. The app speaks English and French and follows your phone's language.</span></p>
+</div>
+</section>
+<section class="in">
+<h2 data-fr="L'installer sur un téléphone">Install it on a phone</h2>
+<ol class="steps">
+<li data-fr="Sur le téléphone, téléchargez AgendaMesange.apk avec le bouton du haut, puis ouvrez-le.">On your phone, download AgendaMesange.apk with the button at the top, then open it.</li>
+<li data-fr="Android demande une fois l'autorisation d'installer des applis depuis cette source : acceptez, puis revenez en arrière.">Android asks once for permission to install apps from this source: allow it, then go back.</li>
+<li data-fr="Touchez « Installer ». Si Play Protect dit que le développeur est inconnu, c'est normal pour une appli hors du Play Store.">Tap “Install”. If Play Protect says the developer is unknown, that is normal for an app that does not come from the Play Store.</li>
+</ol>
+<p class="note" data-fr="Une nouvelle version s'installe par-dessus l'ancienne et garde vos événements. Sur iPhone, ouvrez l'appli dans Safari, puis Partager et « Sur l'écran d'accueil ».">A newer version installs over the old one and keeps your events. On iPhone, open the app in Safari, then Share and “Add to Home Screen”.</p>
+</section>
+</main>
+<footer><div class="in"><a href="https://github.com/sejrenrad/mesange" data-fr="Code source, crédits et licences des chants">Source code, credits and licences of the songs</a></div></footer>
+<script>
+// L'anglais est dans la page, le français dans data-fr. Le choix suit le navigateur, puis les boutons.
+{
+const all = q => [...document.querySelectorAll(q)], T = all('[data-fr]').map(e => [e, e.textContent, e.dataset.fr]), frame = document.querySelector('.phone iframe'), wide = matchMedia('(min-width:881px)');
+const show = l => {
+  document.documentElement.lang = l;
+  T.forEach(([e, en, fr]) => { e.textContent = l === 'fr' ? fr : en; });
+  all('[data-l]').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === l));
+  all('[data-v]').forEach(i => { i.src = `screenshots/${l}/${i.dataset.v}.webp`; i.alt = i.parentNode.querySelector('figcaption').textContent; });
+  document.querySelector('[data-app]').href = 'app/?lang=' + l;
+  if (wide.matches) frame.src = 'app/?lang=' + l;
+};
+all('[data-l]').forEach(b => b.addEventListener('click', () => show(b.dataset.l)));
+const birds = all('[data-b]').map(i => i.dataset.b); all('[data-b]').forEach(i => { i.src = `birds/${i.dataset.b}.png`; });
+document.querySelector('.branch img').src = `birds/${birds[Math.floor(Math.random() * birds.length)]}.png`;
+document.querySelector('.branch').style.backgroundImage = `url(branches/${['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'][new Date().getMonth()]}.png)`;
+show(/^fr/i.test(navigator.language) ? 'fr' : 'en');
+}
+</script>
+</body>
+</html>

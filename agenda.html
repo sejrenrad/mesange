@@ -826,9 +826,10 @@ const startOfWeek = d => addDays(d, -((d.getDay() + 6) % 7));
 const today = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // langue : celle du téléphone. Français si elle est française, anglais dans tous les autres cas.
+// Dans un navigateur, ?lang=fr ou ?lang=en force la langue.
 // Dans le code, tr('texte français', 'English text') choisit entre les deux ; les noms et les longs textes anglais sont dans le bloc « English texts ».
 const NATIVE = /MesangeApp/.test(navigator.userAgent) && window.MesangeCal ? window.MesangeCal : null;
-const LANG = (() => { try { if (NATIVE && NATIVE.lang) return String(NATIVE.lang()); } catch (e) { } return navigator.language || 'fr'; })();
+const LANG = (() => { const ask = /[?&]lang=(fr|en)\b/.exec(location.search); if (ask && !NATIVE) return ask[1] === 'en' && /^en\b/i.test(navigator.language) ? navigator.language : ask[1]; try { if (NATIVE && NATIVE.lang) return String(NATIVE.lang()); } catch (e) { } return navigator.language || 'fr'; })();
 const EN = !/^fr\b/i.test(LANG);
 const tr = (fr, en) => EN ? en : fr;
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;   // anglais seulement
@@ -4738,7 +4739,7 @@ function leaveSheet(sh, sc) {
     sh.classList.remove('held'); endedAt = performance.now();
     const far = g.dy > Math.min(sh.offsetHeight * .3, 200) || (g.v > .45 && g.dy > 24);
     if (far && !sheetDirty) { closeSheet(); return; }
-    if (far) toast('Saisie en cours : touchez la croix pour l\u2019abandonner.');
+    if (far) toast(tr('Saisie en cours : touchez la croix pour l\u2019abandonner.', 'You are still typing: tap the cross to discard it.'));
     const sc = $('#scrim'), op = sc.style.opacity || '1', back = { duration: 420, easing: EASE.sheet };
     sh.style.transform = ''; sc.style.opacity = '';
     if (canAnimate(sh)) { sh.animate([{ transform: `translateY(${g.dy}px)` }, { transform: 'translateY(0)' }], back); sc.animate([{ opacity: op }, { opacity: 1 }], back); }
@@ -5873,10 +5874,10 @@ document.addEventListener('click', e => {
     case 'month': setView('month', new Date(S.cursor.getFullYear(), +t.dataset.m, 1)); break;
     case 'ev': { const ev = getEvent(t.dataset.id); if (ev) openEditor({ ev }); break; }
     case 'new': openEditor({ allDay: S.view === 'year' }); break;
-    case 'hideex': S.prefs.hideExamples = true; savePrefs(); closeSheet(); render(); toast('Exemples masqués', () => { S.prefs.hideExamples = false; savePrefs(); render(); }); break;
+    case 'hideex': S.prefs.hideExamples = true; savePrefs(); closeSheet(); render(); toast(tr('Exemples masqués', 'Examples hidden'), () => { S.prefs.hideExamples = false; savePrefs(); render(); }); break;
     case 'settings': openSettings(); break;
     case 'close':
-      if (t.id === 'scrim' && sheetDirty) { toast('Saisie en cours : touchez la croix pour l\u2019abandonner.'); break; }
+      if (t.id === 'scrim' && sheetDirty) { toast(tr('Saisie en cours : touchez la croix pour l\u2019abandonner.', 'You are still typing: tap the cross to discard it.')); break; }
       closeSheet(); break;
     case 'visitor': {
       const b = birdById(t.dataset.b) || visitorNow();

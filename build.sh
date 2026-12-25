@@ -26,5 +26,6 @@ open('pwa/index.html', 'w', encoding='utf-8').write(out)
 back = open('pwa/index.html', 'rb').read()
 assert back == out.encode('utf-8') and b'\x00' not in back, 'pwa/index.html mal écrit'
 PY
+[ -f pwa/icon-512.png ] || sh tools/icons.sh
 rm -rf pwa/sounds && cp -r sounds pwa/sounds
 echo "pwa/index.html construit (+ sons)"

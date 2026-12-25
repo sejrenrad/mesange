@@ -9,7 +9,20 @@ tools/.fetch*.log
 
 # Captures et essais de travail
 tools/.tmp/
+tools/.tmp-*/
+logo/**/.render-*.html
 tools/.shots/
 
 # APK construits : à régénérer avec android/build-apk.sh
 *.apk
+
+# Fabriqués par tools/images.sh, build.sh et tools/screenshots.mjs (GitHub les refait à chaque envoi)
+android/res/drawable-nodpi/
+android/res/mipmap-xxxhdpi/
+pwa/index.html
+pwa/sounds/
+pwa/icon.svg
+pwa/*.png
+site/icon.png
+screenshots/
+_site/
