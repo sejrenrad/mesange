@@ -10,3 +10,6 @@ tools/.fetch*.log
 # Captures et essais de travail
 tools/.tmp/
 tools/.shots/
+
+# APK construits : à régénérer avec android/build-apk.sh
+*.apk
