@@ -4,7 +4,7 @@
 
 <p align="center">A calm calendar for your phone, where a different bird lands on the branch every day.</p>
 
-**English** · [Français](README.fr.md) · [Español](README.es.md) · [Deutsch](README.de.md)
+**English** · [Français](README.fr.md)
 
 The app itself is in French. It runs in a browser, installs as a web app, and exists as an Android app.
 

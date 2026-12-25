@@ -4,7 +4,7 @@
 
 <p align="center">Un agenda tranquille pour le téléphone, où un oiseau différent se pose chaque jour sur la branche.</p>
 
-[English](README.md) · **Français** · [Español](README.es.md) · [Deutsch](README.de.md)
+[English](README.md) · **Français**
 
 L'appli est en français. Elle s'ouvre dans un navigateur, s'installe comme appli web et existe aussi pour Android.
 
