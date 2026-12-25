@@ -325,6 +325,7 @@ main{overflow-y:auto;overflow-x:hidden;min-height:0;-webkit-overflow-scrolling:t
 
 /* semaine et jour */
 .tlwrap{--gut:34px;padding:0 5px 0 0}
+:lang(en) .tlwrap{--gut:42px}
 .wk-sticky{position:sticky;top:0;z-index:3;background:var(--surface);border-radius:22px 22px 0 0;box-shadow:0 1px 0 var(--hair),0 6px 10px -8px var(--shadow)}
 .wk-head,.wk-all,.wk-school,.tl{display:grid;grid-template-columns:var(--gut) repeat(var(--cols),minmax(0,1fr))}
 .wk-head{padding-top:8px}
@@ -356,6 +357,7 @@ main{overflow-y:auto;overflow-x:hidden;min-height:0;-webkit-overflow-scrolling:t
 .blk{position:absolute;border-radius:7px;padding:3px 4px 2px 7px;background:color-mix(in srgb,var(--ev) var(--tint),var(--surface));color:var(--ink);font-size:12px;line-height:1.25;overflow:hidden;box-shadow:inset 3px 0 0 var(--ev),0 0 0 1px var(--surface);display:flex;flex-direction:column;align-items:flex-start;cursor:pointer;transition:background-color .15s}
 .blk:hover{background:color-mix(in srgb,var(--ev) calc(var(--tint) + 8%),var(--surface))}
 .blk b{font-weight:700;overflow-wrap:normal;word-break:normal;hyphens:manual;max-width:100%}
+:lang(en) .blk b{hyphens:auto}
 .blk.sm{justify-content:center;padding-top:0;padding-bottom:0}
 .blk.sm b{white-space:nowrap}
 .blk span{font-variant-numeric:tabular-nums;white-space:nowrap;color:color-mix(in srgb,var(--ink) 78%,var(--ev))}
@@ -839,16 +841,30 @@ const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 
 const startOfWeek = d => addDays(d, -((d.getDay() + 6) % 7));
 const today = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// langue : celle du téléphone. Français si elle est française, anglais dans tous les autres cas.
+// Dans le code, tr('texte français', 'English text') choisit entre les deux ; les noms et les longs textes anglais sont dans le bloc « English texts ».
+const NATIVE = /MesangeApp/.test(navigator.userAgent) && window.MesangeCal ? window.MesangeCal : null;
+const LANG = (() => { try { if (NATIVE && NATIVE.lang) return String(NATIVE.lang()); } catch (e) { } return navigator.language || 'fr'; })();
+const EN = !/^fr\b/i.test(LANG);
+const tr = (fr, en) => EN ? en : fr;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;   // anglais seulement
+const LOC = !EN ? 'fr-FR' : /^en\b/i.test(LANG) ? LANG : 'en-GB';
+// en anglais : heures sur 12 h et dates mois/jour là où c'est l'usage (États-Unis…)
+const H12 = EN && (() => { try { if (NATIVE && NATIVE.hour24) return !NATIVE.hour24(); } catch (e) { } return !!new Intl.DateTimeFormat(LOC, { hour: 'numeric' }).resolvedOptions().hour12; })();
+const MONTH_FIRST = EN && new Intl.DateTimeFormat(LOC).formatToParts(new Date()).find(p => p.type === 'month' || p.type === 'day').type === 'month';
 const fmtCache = new Map();
-const fmt = (d, o) => { const k = JSON.stringify(o); if (!fmtCache.has(k)) fmtCache.set(k, new Intl.DateTimeFormat('fr-FR', o)); return fmtCache.get(k).format(d); };
+const fmt = (d, o) => { const k = JSON.stringify(o); if (!fmtCache.has(k)) fmtCache.set(k, new Intl.DateTimeFormat(LOC, o)); return fmtCache.get(k).format(d); };
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const toMin = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 const hhmm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+// heure affichée (hhmm reste le format enregistré) : 14:30, ou 2:30 pm
+const clock = m => H12 ? `${Math.floor(m / 60) % 12 || 12}${m % 60 ? ':' + pad(m % 60) : ''} ${m % 1440 < 720 ? 'am' : 'pm'}` : hhmm(m);
+const clockOf = t => clock(toMin(t));
 const H = 48;
 // au doigt, la poignée de redimensionnement n'apparaît que sur les blocs assez hauts : sur un bloc court elle le recouvrirait en entier
 const GRIP_MIN = matchMedia('(pointer: coarse)').matches ? 44 : 26;
 const IS_APP = /MesangeApp/.test(navigator.userAgent);
-document.documentElement.lang = 'fr';
+document.documentElement.lang = tr('fr', 'en');
 // dans l'artefact (page claude.ai, ou tout cadre), hors appli installée : format téléphone sur grand écran
 if (!IS_APP && (window.claude || window.top !== window) && !matchMedia('(display-mode: standalone)').matches) document.documentElement.classList.add('framed');
 const hash = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -860,14 +876,14 @@ function isoWeek(d) { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(),
 
 /* ================= colours (named after birds) ================= */
 const COLORS = [
-  { id: 'mesange', bird: 'Mésange', label: 'Travail' },
-  { id: 'rougegorge', bird: 'Rouge-gorge', label: 'Perso' },
-  { id: 'pinson', bird: 'Pinson', label: 'Famille' },
-  { id: 'chardonneret', bird: 'Chardonneret', label: 'Anniversaires' },
-  { id: 'bouvreuil', bird: 'Bouvreuil', label: 'Santé' },
-  { id: 'geai', bird: 'Geai', label: 'Sport' },
-  { id: 'sittelle', bird: 'Sittelle', label: 'Loisirs' },
-  { id: 'moineau', bird: 'Moineau', label: 'Divers' },
+  { id: 'mesange', bird: 'Mésange', label: tr('Travail', 'Work') },
+  { id: 'rougegorge', bird: 'Rouge-gorge', label: tr('Perso', 'Personal') },
+  { id: 'pinson', bird: 'Pinson', label: tr('Famille', 'Family') },
+  { id: 'chardonneret', bird: 'Chardonneret', label: tr('Anniversaires', 'Birthdays') },
+  { id: 'bouvreuil', bird: 'Bouvreuil', label: tr('Santé', 'Health') },
+  { id: 'geai', bird: 'Geai', label: tr('Sport', 'Sport') },
+  { id: 'sittelle', bird: 'Sittelle', label: tr('Loisirs', 'Leisure') },
+  { id: 'moineau', bird: 'Moineau', label: tr('Divers', 'Other') },
 ];
 // teintes en clair, pour ce qui ne lit pas les variables CSS (widget Android)
 const COL_HEX = { mesange: '#2F6EA6', rougegorge: '#C2522B', pinson: '#4A8239', chardonneret: '#9A6F08', bouvreuil: '#B03A6B', geai: '#6A55A8', sittelle: '#237D7D', moineau: '#7D5C3E' };
@@ -875,7 +891,7 @@ const colorOk = c => COLORS.some(x => x.id === c) ? c : 'mesange';
 const evVar = c => `--ev:var(--c-${colorOk(c)})`;
 const evStyle = ev => ev.hex ? `--ev:${ev.hex}` : evVar(ev.color);
 const catLabel = c => (S.prefs.labels && S.prefs.labels[c]) || COLORS.find(x => x.id === colorOk(c)).label;
-const REPEAT = { none: 'Jamais', daily: 'Chaque jour', weekly: 'Chaque semaine', monthly: 'Chaque mois', yearly: 'Chaque année' };
+const REPEAT = { none: tr('Jamais', 'Never'), daily: tr('Chaque jour', 'Every day'), weekly: tr('Chaque semaine', 'Every week'), monthly: tr('Chaque mois', 'Every month'), yearly: tr('Chaque année', 'Every year') };
 
 /* ================= public holidays ================= */
 function easter(y) {
@@ -886,10 +902,23 @@ function easter(y) {
 }
 const nthWd = (y, mo, wd, n) => { const d = new Date(y, mo - 1, 1); return new Date(y, mo - 1, 1 + (wd - d.getDay() + 7) % 7 + 7 * (n - 1)); };
 const lastWd = (y, mo, wd) => { const d = new Date(y, mo, 0); return new Date(y, mo - 1, d.getDate() - (d.getDay() - wd + 7) % 7); };
-const COUNTRIES = { FR: 'France', BE: 'Belgique', CH: 'Suisse', LU: 'Luxembourg', QC: 'Canada (Québec)', DE: 'Allemagne', ES: 'Espagne', IT: 'Italie', UK: 'Royaume-Uni (Angleterre)', US: 'États-Unis' };
+const COUNTRIES = { FR: 'France', BE: tr('Belgique', 'Belgium'), CH: tr('Suisse', 'Switzerland'), LU: 'Luxembourg', QC: tr('Canada (Québec)', 'Canada (Quebec)'), DE: tr('Allemagne', 'Germany'), ES: tr('Espagne', 'Spain'), IT: tr('Italie', 'Italy'), UK: tr('Royaume-Uni (Angleterre)', 'United Kingdom (England)'), US: tr('États-Unis', 'United States'), '': tr('Aucun', 'None') };
+// pays proposé au départ : celui du téléphone s'il est dans la liste ; sinon la France en français, et aucun en anglais
+const HOME_COUNTRY = (() => {
+  const reg = (LANG.split('-').slice(1).find(p => /^[A-Z]{2}$/i.test(p)) || '').toUpperCase();
+  return { FR: 'FR', BE: 'BE', CH: 'CH', LU: 'LU', DE: 'DE', ES: 'ES', IT: 'IT', GB: 'UK', US: 'US', CA: tr('QC', '') }[reg] ?? tr('FR', '');
+})();
+const HOLIDAYS_EN = { "Jour de l'an": "New Year's Day", 'Lundi de Pâques': 'Easter Monday', 'Fête du Travail': 'Labour Day', 'Victoire 1945': 'Victory in Europe Day', 'Ascension': 'Ascension Day', 'Lundi de Pentecôte': 'Whit Monday',
+  'Fête nationale': 'National Day', 'Assomption': 'Assumption Day', 'Toussaint': "All Saints' Day", 'Armistice 1918': 'Armistice Day', 'Armistice': 'Armistice Day', 'Noël': 'Christmas Day', 'Vendredi saint': 'Good Friday', 'Saint-Étienne': "St Stephen's Day",
+  'Saint-Berchtold (selon canton)': "Berchtold's Day (some cantons)", 'Vendredi saint (selon canton)': 'Good Friday (some cantons)', 'Lundi de Pâques (selon canton)': 'Easter Monday (some cantons)', 'Lundi de Pentecôte (selon canton)': 'Whit Monday (some cantons)', 'Saint-Étienne (selon canton)': "St Stephen's Day (some cantons)",
+  "Journée de l'Europe": 'Europe Day', 'Journée nationale des patriotes': "National Patriots' Day", 'Fête nationale du Québec': 'Quebec National Day', 'Fête du Canada': 'Canada Day', 'Action de grâce': 'Thanksgiving',
+  "Jour de l'Unité allemande": 'German Unity Day', 'Deuxième jour de Noël': 'Second Day of Christmas', 'Épiphanie': 'Epiphany', 'Jour de la Constitution': 'Constitution Day', 'Immaculée Conception': 'Immaculate Conception',
+  'Fête de la Libération': 'Liberation Day', 'Fête de la République': 'Republic Day', "Saint François d'Assise": 'St Francis of Assisi', "Jour de l'an (reporté)": "New Year's Day (substitute day)", 'Jour férié de début mai': 'Early May bank holiday',
+  'Jour férié de printemps': 'Spring bank holiday', "Jour férié d'été": 'Summer bank holiday', 'Noël (reporté)': 'Christmas Day (substitute day)', 'Boxing Day (reporté)': 'Boxing Day (substitute day)', "Fête de l'Indépendance": 'Independence Day' };
+const SCHOOL_EN = { 'Vacances de la Toussaint': 'Autumn holidays', 'Vacances de Noël': 'Christmas holidays', "Vacances d'hiver": 'Winter holidays', 'Vacances de printemps': 'Spring holidays', "Pont de l'Ascension": 'Ascension long weekend', "Vacances d'été": 'Summer holidays' };
 function holidaysFor(y, c, alsace) {
   const m = new Map(), E = easter(y);
-  const add = (d, n) => { const k = key(d); m.set(k, m.has(k) ? m.get(k) + ' · ' + n : n); };
+  const add = (d, n) => { if (EN) n = HOLIDAYS_EN[n] || n; const k = key(d); m.set(k, m.has(k) ? m.get(k) + ' · ' + n : n); };
   const D = (mo, da) => new Date(y, mo - 1, da), Ea = n => addDays(E, n);
   const NY = () => add(D(1, 1), "Jour de l'an");
   switch (c) {
@@ -1477,7 +1506,8 @@ const HABITAT = Object.fromEntries(Object.entries({
   rapace: 'buse crecerelle epervier milan-noir milan-royal pelerin busard balbuzard aigle-royal vautour gypaete aigle-botte autour bondree circaete elanion hobereau',
 }).flatMap(([h, ids]) => ids.split(' ').map(id => [id, h])));
 const habitatOf = b => b.night ? 'nuit' : HABITAT[b.id] || 'jardin';
-const rarLabel = b => b.night ? 'Nocturne · ' + RARITY[b.r].toLowerCase() : RARITY[b.r];
+const LBL = { night: 'Nocturne · ', stay: (a, z) => `À voir chez nous ${/^[aeiou]/.test(a) ? "d'" : 'de '}${a} à ${z}.` };
+const rarLabel = b => b.night ? LBL.night + RARITY[b.r].toLowerCase() : RARITY[b.r];
 // Enregistrements : Wikimedia Commons, Internet Archive ou xeno-canto (auteur, licence, page source)
 const SOUNDS = {"mesange-bleue":{"a":"Alexander Kürthy","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:CyanistesCaeruleusSongSlovakiaOlympusDM550.ogg"},"rouge-gorge":{"a":"Marie-Lan Taÿ Pamart","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Erithacus_rubecula_-_European_Robin_XC510540.mp3"},"charbonniere":{"a":"Gavin Vella","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Parus_major_-_Great_Tit_XC129643.ogg"},"pinson":{"a":"Alexander Kurthy","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Fringilla_coelebs_-_Common_Chaffinch_XC108344.mp3"},"moineau":{"a":"7575u","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:House_Sparrow_(Passer_domesticus)_call.wav"},"merle":{"a":"Diana Tudor","l":"CC BY 4.0","u":"https://commons.wikimedia.org/wiki/File:Common_Blackbird_song_(Turdus_merula).ogg"},"rougequeue":{"a":"Marie-Lan Taÿ Pamart","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Phoenicurus_ochruros_-_Black_Redstart_XC473243.mp3"},"troglodyte":{"a":"Dan Stowell","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Troglodytes_troglodytes_-_Eurasian_Wren_XC125791.ogg"},"bergeronnette":{"a":"Pascal Christe","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Motacilla_alba_-_White_Wagtail_XC466458.mp3"},"chardonneret":{"a":"Sander Pieterse","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Carduelis_carduelis_-_European_Goldfinch_XC101463.mp3"},"bouvreuil":{"a":"Mirko Tomasi","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Pyrrhula_pyrrhula_-_Eurasian_Bullfinch_XC531892.mp3"},"sittelle":{"a":"Alejandro G.","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Sitta_europaea_-_Eurasian_Nuthatch_XC500056.mp3"},"verdier":{"a":"Hugo.arg","l":"CC0","u":"https://commons.wikimedia.org/wiki/File:Carduelis_chloris_song.ogg"},"accenteur":{"a":"Sander Pieterse","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Prunella_modularis_-_Dunnock_XC47349.mp3"},"geai":{"a":"Alexander Kürthy","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:DM550GarrulusGlandariusCallSlovakia.ogg"},"pic-epeiche":{"a":"T.Voekler","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Great_Spotted_Woodpecker_drum.ogg"},"longue-queue":{"a":"Jonathon Jongsma","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Aegithalos_caudatus_-_Long-tailed_Tit_XC114614.mp3"},"martin-pecheur":{"a":"Marie-Lan Taÿ Pamart","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Alcedo_atthis_-_Common_Kingfisher_XC476785.mp3"},"huppe":{"a":"Alexander Kurthy","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Upupa_epops_-_Eurasian_Hoopoe_XC108366.mp3"},"loriot":{"a":"Alexander Kürthy","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:GoldenOriole_OriolusOriolus_song_Slovakia_OlympusDM550.ogg"},"roitelet":{"a":"Alexander Kürthy","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:RegulusRegulusSongSlovakiaOlympusLS11file0212.ogg"},"hulotte":{"a":"Vianney Bajart","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Strix_aluco_male.oga"},"cheveche":{"a":"Joost van Bruggen","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Athene_noctua_-_Little_Owl_XC431980.mp3"},"effraie":{"a":"Luis Gracia","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Tyto_alba_-_Western_Barn_Owl_XC345927.mp3"},"petit-duc":{"a":"GESHORS Yann","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Otus_scops_-_Eurasian_Scops_Owl_XC554663.mp3"},"grand-duc":{"a":"Mirko Tomasi","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Bubo_bubo_-_Eurasian_Eagle-Owl_XC461330.mp3"},"tengmalm":{"a":"Alexander Kurthy","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Aegolius_funereus_-_Boreal_Owl_XC87190.mp3"},"pie-bavarde":{"a":"Joost van Bruggen","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Pica_pica_-_Eurasian_Magpie_XC432921.mp3"},"etourneau":{"a":"Vladimir Yu. Arkhipov, Arkhivov","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Sturnus_vulgaris.ogg"},"pigeon-ramier":{"a":"Benoît Van Hecke","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Columba_palumbus_-_Common_Wood_Pigeon_XC561877.mp3"},"tourterelle":{"a":"Jonathon Jongsma","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Streptopelia_decaocto_-_Eurasian_Collared_Dove_XC82758.mp3"},"fauvette":{"a":"Alexander Kurthy","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Sylvia_atricapilla_-_Eurasian_Blackcap_XC282805.mp3"},"grive":{"a":"Benoît Van Hecke","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Turdus_philomelos_-_Song_Thrush_XC541198.mp3"},"pic-vert":{"a":"Marie-Lan Taÿ Pamart","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Picus_viridis_-_European_Green_Woodpecker_XC468402.mp3"},"mesange-noire":{"a":"Vladimir Yu. Arkhipov, Arkhivov","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Periparus_ater.ogg"},"mesange-huppee":{"a":"Alexander Kurthy","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Lophophanes_cristatus_-_European_Crested_Tit_XC108346.mp3"},"grimpereau":{"a":"Alexander Kürthy","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:CerthiaBrachydactylaSong.ogg"},"hirondelle":{"a":"Jonathon Jongsma","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Hirundo_rustica_-_Barn_Swallow_XC254488.mp3"},"gros-bec":{"a":"Alexander Kürthy","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Coccothraustes_coccothraustes_hawfinch_song_and_call.ogg"},"pouillot":{"a":"Kolmkolm","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Chiffchaff_(Phylloscopus_collybita)song_Germany.ogg"},"serin":{"a":"Marie-Lan Taÿ Pamart","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Serinus_serinus_-_European_Serin_XC471334.mp3"},"nonnette":{"a":"Vladimir Yu. Arkhipov, Arkhivov","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Poecile_palustris.ogg"},"rossignol":{"a":"Sander Pieterse","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Luscinia_megarhynchos_-_Common_Nightingale_XC130814.mp3"},"tarier":{"a":"Marie-Lan Taÿ Pamart","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Saxicola_rubicola_-_European_Stonechat_XC480110.mp3"},"bergeronnette-ruisseaux":{"a":"Sudipto Roy","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Motacilla_cinerea_-_Grey_Wagtail_XC128136.ogg"},"corneille":{"a":"Harry Rutherford","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Corvus_corone_-_Carrion_Crow_XC147235.mp3"},"choucas":{"a":"Ryan Hodnett","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Jackdaws_(Coloeus_monedula)_calling_-_B%C3%A6rum,_Norway_2021-04-03_(01).mp3"},"martinet":{"a":"Luis Alvarez Menendez","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Apus_apus_-_Common_Swift_XC554033.mp3"},"alouette":{"a":"Phoenicurus ochruros","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Alauda_arvensis_-_Eurasian_Skylark_XC423566.mp3"},"coucou":{"a":"Alexander Kurthy","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Cuculus_canorus_-_Common_Cuckoo_XC108332.mp3"},"buse":{"a":"Benoît Van Hecke","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Buteo_buteo_-_Common_Buzzard_XC538277.mp3"},"crecerelle":{"a":"Marie-Lan Taÿ Pamart","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Falco_tinnunculus_-_Common_Kestrel_XC468403.mp3"},"epervier":{"a":"Jan Cibulka","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Accipiter_nisus_-_Eurasian_Sparrowhawk_XC380491.mp3"},"heron":{"a":"Joost van Bruggen","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Ardea_cinerea_-_Grey_Heron_XC432919.mp3"},"colvert":{"a":"Jonathon Jongsma","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Anas_platyrhynchos_-_Mallard_XC112828.mp3"},"cigogne":{"a":"felix.blume","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Ciconia_ciconia_bill-clattering.ogg"},"guepier":{"a":"Pascal Christe","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Merops_apiaster_-_European_Bee-eater_XC477953.mp3"},"pic-noir":{"a":"Alexander Kürthy","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Black_woodpecker_Dryocopus_martius,_flying_call.ogg"},"milan-noir":{"a":"Anne Ndung'u","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Milvus_migrans_-_Black_Kite_XC365863.mp3"},"milan-royal":{"a":"Pascal Christe","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Milvus_milvus_-_Red_Kite_XC518958.mp3"},"busard":{"a":"Sternanita2","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Call_circus_aeruginosus.ogg"},"aigle-royal":{"a":"Bubulcus","l":"CC BY 3.0","u":"https://commons.wikimedia.org/wiki/File:Golden_eagle.ogg"},"pelerin":{"a":"Sharadapte","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Peregrine_falcon_call_recorded_in_February_2010_at_Yana,_Karnataka.wav"},"balbuzard":{"a":"British Library","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Osprey_(Pandion_haliaetus)_(W1CDR0001434_BD8).ogg"},"pinson-nord":{"a":"Vladimir Yu. Arkhipov, Arkhivov","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Fringilla_montifringilla.ogg"},"tarin":{"a":"Benoît Van Hecke","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Spinus_spinus_-_Eurasian_Siskin_XC539301.mp3"},"grive-litorne":{"a":"Alexander Kürthy","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Turdus_pilaris_-_Fieldfare_XC403028.mp3"},"jaseur":{"a":"Bushman","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Bombycilla_garrulus_-_Bohemian_Waxwing_XC132884.ogg"},"engoulevent":{"a":"ChristianSW","l":"CC0","u":"https://commons.wikimedia.org/wiki/File:Caprimulgus_europaeus_-_European_Nightjar_XC1008591.mp3"},"rougequeue-fb":{"a":"Anthony Wetherhill","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Phoenicurus_phoenicurus_-_Common_Redstart_XC468918.mp3"},"gobemouche":{"a":"Alexander Kürthy","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Muscicapa_striata_-_Spotted_Flycatcher_XC342793.mp3"},"bruant-jaune":{"a":"Vladimir Yu. Arkhipov, Arkhivov","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Emberiza_citrinella.ogg"},"bec-croise":{"a":"Jonathon Jongsma","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Loxia_curvirostra_-_Red_Crossbill_XC254481.mp3"},"pic-epeichette":{"a":"Hannu Varkki","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Dryobates_minor_-_Lesser_Spotted_Woodpecker_XC470657.mp3"},"pie-grieche":{"a":"Marie-Lan Taÿ Pamart","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Lanius_collurio_-_Red-backed_Shrike_XC493670.mp3"},"vanneau":{"a":"Horsto","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Vanellus_vanellus_-_Northern_Lapwing_XC247886.mp3"},"faisan":{"a":"Jonathon Jongsma","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Phasianus_colchicus_-_Common_Pheasant_-_XC115583.ogg"},"caille":{"a":"Benoît Van Hecke","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Coturnix_coturnix_-_Common_Quail_XC559360.mp3"},"cygne":{"a":"Alexander Kürthy","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Cygnus_olor_-_Mute_Swan_XC307509.mp3"},"foulque":{"a":"Joost van Bruggen","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Fulica_atra_-_Eurasian_Coot_XC432890.mp3"},"gallinule":{"a":"Borja","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Gallinula_chloropus_-_Common_Moorhen_XC424197.mp3"},"mouette":{"a":"Joost van Bruggen","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Chroicocephalus_ridibundus_-_Black-headed_Gull_XC432995.mp3"},"cormoran":{"a":"Sonothèque ADVL","l":"CC0","u":"https://commons.wikimedia.org/wiki/File:Cormor%C3%A1n_grande_(Phalacrocorax_carbo).mp3"},"flamant":{"a":"Joost van Bruggen","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Phoenicopterus_roseus_-_Greater_Flamingo_XC432217.mp3"},"spatule":{"a":"Joost van Bruggen","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Platalea_leucorodia_-_Eurasian_Spoonbill_XC432229.mp3"},"corbeau":{"a":"Jonathon Jongsma","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Corvus_corax_-_Northern_Raven_-_XC110257.ogg"},"avocette":{"a":"Ryan Hodnett","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Pied_Avocet_(Recurvirostra_avosetta)_-_Parc_Natural_de_s%27Albufera,_Spain_2022-04-21_(05).mp3"},"aigrette":{"a":"Joost van Bruggen","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Egretta_garzetta_-_Little_Egret_XC432219.mp3"},"hibou-marais":{"a":"Jamescandless","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Short-eared_Owl.ogg"},"chevechette":{"a":"Domaszewicz","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:S%C3%B3weczka-samiec.ogg"},"linotte":{"a":"Nefronus","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Carduelis_cannabina_singing.flac"},"perdrix":{"a":"Jochem Verweij","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Perdiz_pardilla_(Perdix_perdix).mp3"},"vautour":{"a":"Thomas SIGNEAU","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Buitre_leonado_(Gyps_fulvus).wav"},"hirondelle-fenetre":{"a":"British Library","l":"CC BY 4.0","u":"https://commons.wikimedia.org/wiki/File:Common_House_Martin_(Delichon_urbica)_(W_DELICHON_URBICA_R3_C3).ogg"},"grebe":{"a":"British Library","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Great_Crested_Grebe_(Podiceps_cristatus)_(W1CDR0001488_BD4).ogg"},"macareux":{"a":"British Library","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Atlantic_Puffin_(Fratercula_arctica)_(W1CDR0001416_BD3).ogg"},"cincle":{"a":"British Library","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:European_Dipper_(Cinclus_cinclus)_(W1CDR0001383_BD8).ogg"},"autour":{"a":"Adrienne Eaton","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Accipiter_gentilis_-_Northern_Goshawk_XC124805.ogg"},"bondree":{"a":"Benoît Van Hecke","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Pernis_apivorus_-_European_Honey_Buzzard_XC580934.mp3"},"circaete":{"a":"Benoît Van Hecke","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Circaetus_gallicus_-_Short-toed_Snake_Eagle_XC539306.mp3"},"elanion":{"a":"Shyamal","l":"CC0","u":"https://commons.wikimedia.org/wiki/File:Elanus_caeruleus_11_Feb_2023.ogg"},"hobereau":{"a":"Rafael Suleimanov","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Falco_subbuteo_-_Eurasian_Hobby_XC469763.mp3"},"fauvette-jardins":{"a":"MVmath20","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Gartengrasm%C3%BCcke_(Sylvia_borin).wav"},"gobemouche-noir":{"a":"Vladimir Yu. Arkhipov, Arkhivov","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Ficedula_hypoleuca.ogg"},"hypolais":{"a":"Pascal Christe","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Hippolais_polyglotta_-_Melodious_Warbler_XC477948.mp3"},"pouillot-bonelli":{"a":"Benoît Van Hecke","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Phylloscopus_bonelli_-_Western_Bonelli%27s_Warbler_XC543695.mp3"},"pouillot-fitis":{"a":"Alejandro Erickson","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Phylloscopus_trochilus_-_Willow_Warbler_XC176339.mp3"},"pouillot-siffleur":{"a":"Pichard","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:20080510_1117_Phylloscopus_sibilatrix.ogg"},"roitelet-triple":{"a":"Joost van Bruggen","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Regulus_ignicapilla_-_Common_Firecrest_XC432208.mp3"},"pic-mar":{"a":"Jesús Lavedán Rodríguez","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Dendrocoptes_medius_-_Middle_Spotted_Woodpecker_XC612700.mp3"},"torcol":{"a":"Kim Erlend Vidal","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Jynx_torquilla_-_Eurasian_Wryneck_XC561861.mp3"},"moineau-friquet":{"a":"Derek Paulo","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Passer_montanus_-_Eurasian_Tree_Sparrow_XC347807.mp3"},"grive-draine":{"a":"Alexander Kurthy","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Turdus_viscivorus_-_Mistle_Thrush_XC108362.mp3"},"grive-mauvis":{"a":"Vladimir Yu. Arkhipov, Arkhivov","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Turdus_iliacus.ogg"},"merle-plastron":{"a":"Alexander Kurthy","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Turdus_torquatus_-_Ring_Ouzel_XC108357.mp3"},"bergeronnette-printaniere":{"a":"Joost van Bruggen","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Motacilla_flava_-_Western_Yellow_Wagtail_XC431997.mp3"},"bruant-fou":{"a":"Benoît Van Hecke","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Emberiza_cia_-_Rock_Bunting_XC576668.mp3"},"bruant-ortolan":{"a":"Pascal Christe","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Emberiza_hortulana_-_Ortolan_Bunting_XC553075.mp3"},"bruant-proyer":{"a":"Pascal Christe","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Emberiza_calandra_-_Corn_Bunting_XC501685.mp3"},"bruant-zizi":{"a":"Anton Pigge","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Emberiza_cirlus_-_Cirl_Bunting_XC171718.mp3"},"pipit-arbres":{"a":"Alexander Kürthy","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Anthus_trivialis_-_Tree_Pipit_XC481628.mp3"},"pipit-farlouse":{"a":"Marie-Lan Taÿ Pamart","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Anthus_pratensis_-_Meadow_Pipit_XC493970.mp3"},"pipit-spioncelle":{"a":"Sonothèque ADVL","l":"CC0","u":"https://commons.wikimedia.org/wiki/File:Bisbita_alpino_(Anthus_spinoletta).mp3"},"tarier-pres":{"a":"Pascal Christe","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Saxicola_rubetra_-_Whinchat_XC479662.mp3"},"pigeon-biset":{"a":"Marie-Lan Taÿ Pamart","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Columba_livia_-_Rock_Dove_XC539061.mp3"},"pigeon-colombin":{"a":"Hannu Varkki","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Columba_oenas_-_Stock_Dove_XC489891.mp3"},"tourterelle-bois":{"a":"Alexander Kürthy","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Streptopelia_turtur_-_European_Turtle_Dove_XC481626.mp3"},"corbeau-freux":{"a":"Vladimir Yu. Arkhipov, Arkhivov","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Corvus_frugilegus.ogg"},"coucou-geai":{"a":"João Tomás","l":"CC BY 4.0","u":"https://commons.wikimedia.org/wiki/File:Great_Spotted_Cuckoo_call_(Clamator_glandarius).ogg"},"hirondelle-rivage":{"a":"Pascal Christe","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Riparia_riparia_-_Sand_Martin_XC487832.mp3"},"hirondelle-rochers":{"a":"Pascal Christe","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Ptyonoprogne_rupestris_-_Eurasian_Crag_Martin_XC580313.mp3"},"bihoreau":{"a":"Jonathon Jongsma","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Nycticorax_nycticorax_-_Black-crowned_Night_Heron_-_XC99573.ogg"},"blongios":{"a":"Joost van Bruggen","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Ixobrychus_minutus_-_Little_Bittern_XC431991.mp3"},"heron-gardeboeufs":{"a":"Oliver Komar","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Bubulcus_ibis_-_Western_Cattle_Egret_XC463749.mp3"},"heron-pourpre":{"a":"Sudipto Roy","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Ardea_purpurea_-_Purple_Heron_XC135431.ogg"},"grue":{"a":"Benoît Van Hecke","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Grus_grus_-_Common_Crane_XC596509.mp3"},"grebe-castagneux":{"a":"Flor WMCH","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Tachybaptus_ruficollis_(call).wav"},"goeland-leucophee":{"a":"Cedric MROCZKO","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Yellow-legged_Gull_-_Larus_michahellis_michahellis.ogg"},"phragmite":{"a":"Hannu Varkki","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Acrocephalus_schoenobaenus_-_Sedge_Warbler_XC489903.mp3"},"rousserolle":{"a":"Tommy Andriollo","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Acrocephalus_scirpaceus_-_Eurasian_Reed_Warbler_XC422189.mp3"},"becasse":{"a":"ChristianSW","l":"CC0","u":"https://commons.wikimedia.org/wiki/File:Chocha_perdiz_(Scolopax_rusticola)_y_Mosquitero_com%C3%BAn_(Phylloscopus_collybita).mp3"},"becassine":{"a":"Vladimir Yu. Arkhipov, Arkhivov","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Gallinago_gallinago.ogg"},"chevalier-culblanc":{"a":"Joost van Bruggen","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Tringa_ochropus_-_Green_Sandpiper_XC432903.mp3"},"chevalier-guignette":{"a":"Joost van Bruggen","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Actitis_hypoleucos_-_Common_Sandpiper_XC431822.mp3"},"chevalier-sylvain":{"a":"Sudipto Roy","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Tringa_glareola_-_Wood_Sandpiper_XC128179.ogg"},"courlis-corlieu":{"a":"Luis Alvarez Menendez","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Numenius_phaeopus_-_Whimbrel_XC551246.mp3"},"pluvier-dore":{"a":"Bushman","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Pluvialis_apricaria_-_European_Golden_Plover_XC132878.ogg"},"aigle-botte":{"a":"Bubulcus","l":"CC BY 3.0","u":"https://commons.wikimedia.org/wiki/File:Booted_Eagle.ogg"},"fauvette-grisette":{"a":"Vladimir Yu. Arkhipov, Arkhivov","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Sylvia_communis.ogg"},"traquet-motteux":{"a":"British Library","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Northern_Wheatear_(Oenanthe_oenanthe)_(W1CDR0001421_BD16).ogg"},"pie-grieche-tr":{"a":"Sternanita3","l":"CC BY-SA 4.0","u":"https://commons.wikimedia.org/wiki/File:Canto_del_alcaud%C3%B3n_com%C3%B9n.ogg"},"cigogne-noire":{"a":"Jamescandless","l":"CC BY-SA 3.0","u":"https://commons.wikimedia.org/wiki/File:Black_stork.ogg"},"alouette-lulu":{"a":"udo noll (radio aporee)","l":"CC BY-SA 3.0","u":"https://archive.org/details/aporee_43451_49491"},"rollier":{"a":"Frantz Barrault","l":"CC BY-NC-SA 4.0","u":"https://xeno-canto.org/1009273"},"gypaete":{"a":"Thomas SIGNEAU","l":"CC BY-SA 4.0","u":"https://xeno-canto.org/937985"},"canard-mandarin":{"a":"Simon Gillings","l":"CC BY-NC-SA 4.0","u":"https://xeno-canto.org/1137635"},"tichodrome":{"a":"Maxime Raux","l":"CC BY-NC-SA 4.0","u":"https://xeno-canto.org/1059454"},"perdrix-rouge":{"a":"David Darrell-Lambert","l":"CC BY-NC-SA 4.0","u":"https://xeno-canto.org/1154504"},"oedicneme":{"a":"Sophie REVERDIAU","l":"CC BY-NC-SA 4.0","u":"https://xeno-canto.org/1186306"}};
 const birdById = id => BIRDS.find(b => b.id === id);
@@ -1498,7 +1528,7 @@ const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet'
 const inMonths = (month, a, z) => a <= z ? month >= a && month <= z : month >= a || month <= z;
 const presentIn = (b, month) => { const m = MIGRANTS[b.id]; return !m || inMonths(month, m[0], m[1]); };
 // « À voir chez nous d'avril à septembre… », ajouté à la description des migrateurs
-const stayLabel = b => { const m = MIGRANTS[b.id]; if (!m) return ''; const a = MONTHS[m[0] - 1]; return `À voir chez nous ${/^[aeiou]/.test(a) ? "d'" : 'de '}${a} à ${MONTHS[m[1] - 1]}.`; };
+const stayLabel = b => { const m = MIGRANTS[b.id]; if (!m) return ''; return LBL.stay(MONTHS[m[0] - 1], MONTHS[m[1] - 1]); };
 function visitorAt(n) {
   const h = n.getHours(), day = new Date(n.getFullYear(), n.getMonth(), n.getDate());
   const night = h >= 21 || h < 6;
@@ -4085,7 +4115,8 @@ const FRUIT_ART = (() => {
 })();
 function fruitBranch(tree, season) { return FRUIT_ART.branch(tree, season); }
 // ce que porte l'arbre en ce moment, pour la fiche : « ses glands mûrs »…
-function fruitNote(tree, season) { return FRUIT_ART.note(tree, season); }
+const FRUIT_EN = {};   // rempli par « English texts »
+function fruitNote(tree, season) { const n = FRUIT_ART.note(tree, season); return FRUIT_EN[n] || n; }
 
 /* ================= jardin d'observation : décor du second widget ================= */
 // gardenSVG(season, night) : gros plan sur la table à oiseaux (l'oiseau est la vedette), viewBox 0 0 320 240, aplats sans contour.
@@ -4145,7 +4176,7 @@ function gardenSVG(season, night) {
 }
 
 /* ================= state & storage ================= */
-const defaultPrefs = () => ({ herbier: {}, country: 'FR', alsace: false, zone: 'C', labels: {}, carnet: {}, hideExamples: false, mode: 'auto', palette: 'mesange', devCals: null, defaultCal: 'local', remindOn: true, remindDefault: 15, quizBest: 0, lookBest: 0, leafBest: 0, quizGift: '' });
+const defaultPrefs = () => ({ herbier: {}, country: HOME_COUNTRY, alsace: false, zone: 'C', labels: {}, carnet: {}, hideExamples: false, mode: 'auto', palette: 'mesange', devCals: null, defaultCal: 'local', remindOn: true, remindDefault: 15, quizBest: 0, lookBest: 0, leafBest: 0, quizGift: '' });
 const S = { view: 'week', cursor: today(), events: new Map(), prefs: defaultPrefs(), db: null, uid: null, mode: 'local', synced: false, scrollTo: null, anim: '' };
 const LS = 'mesange-agenda-v1';
 // espèces renommées : le carnet suit (le hibou moyen-duc a été remplacé par la chouette de Tengmalm)
@@ -4170,10 +4201,10 @@ const chains = {};
 function queue(id, fn) { chains[id] = (chains[id] || Promise.resolve()).then(fn).catch(dbFail); return chains[id]; }
 function dbFail(e) {
   const code = e && e.code;
-  if (code === 'quota_exceeded') { toast("L'espace de stockage est plein : supprimez d'anciens événements."); return; }
-  if (code === 'unavailable' || code === 'resource_exhausted') { toast('Connexion instable : nouvel essai au prochain changement.'); return; }
+  if (code === 'quota_exceeded') { toast(tr("L'espace de stockage est plein : supprimez d'anciens événements.", 'Storage is full: delete some old events.')); return; }
+  if (code === 'unavailable' || code === 'resource_exhausted') { toast(tr('Connexion instable : nouvel essai au prochain changement.', 'Unstable connection: will try again at the next change.')); return; }
   S.db = null; S.mode = 'local';
-  toast('Synchronisation indisponible : vos changements restent sur cet appareil.');
+  toast(tr('Synchronisation indisponible : vos changements restent sur cet appareil.', 'Sync is unavailable: your changes stay on this device.'));
 }
 function putEvent(ev) {
   S.events.set(ev.id, ev); saveLocal(); render();
@@ -4224,15 +4255,15 @@ function examples() {
   if (EXAMPLES) return EXAMPLES;
   const t = today(), mon = startOfWeek(t), k = key;
   EXAMPLES = [
-    { id: 'ex1', title: "Réunion d'équipe", date: k(mon), start: '09:30', end: '10:30', color: 'mesange', repeat: 'weekly' },
-    { id: 'ex2', title: 'Balade ornitho au parc', date: k(t), start: '17:30', end: '19:00', color: 'sittelle', notes: 'Prendre les jumelles.' },
-    { id: 'ex3', title: 'Déjeuner avec Camille', date: k(t), start: '12:00', end: '13:30', color: 'rougegorge' },
-    { id: 'ex4', title: 'Appel banque', date: k(t), start: '12:45', end: '13:15', color: 'moineau' },
-    { id: 'ex5', title: 'Dentiste', date: k(addDays(t, 3)), start: '14:00', end: '14:45', color: 'bouvreuil' },
+    { id: 'ex1', title: tr("Réunion d'équipe", 'Team meeting'), date: k(mon), start: '09:30', end: '10:30', color: 'mesange', repeat: 'weekly' },
+    { id: 'ex2', title: tr('Balade ornitho au parc', 'Birdwatching in the park'), date: k(t), start: '17:30', end: '19:00', color: 'sittelle', notes: tr('Prendre les jumelles.', 'Bring the binoculars.') },
+    { id: 'ex3', title: tr('Déjeuner avec Camille', 'Lunch with Camille'), date: k(t), start: '12:00', end: '13:30', color: 'rougegorge' },
+    { id: 'ex4', title: tr('Appel banque', 'Call the bank'), date: k(t), start: '12:45', end: '13:15', color: 'moineau' },
+    { id: 'ex5', title: tr('Dentiste', 'Dentist'), date: k(addDays(t, 3)), start: '14:00', end: '14:45', color: 'bouvreuil' },
     { id: 'ex6', title: 'Yoga', date: k(addDays(mon, 2)), start: '18:30', end: '19:30', color: 'geai', repeat: 'weekly' },
-    { id: 'ex7', title: 'Anniversaire de Mamie', date: k(addDays(t, 6)), allDay: true, color: 'chardonneret', repeat: 'yearly' },
-    { id: 'ex8', title: 'Week-end en forêt', date: k(addDays(mon, 12)), endDate: k(addDays(mon, 13)), allDay: true, color: 'pinson' },
-    { id: 'ex9', title: 'Marché', date: k(addDays(mon, 5)), start: '10:00', end: '11:00', color: 'pinson', repeat: 'weekly' },
+    { id: 'ex7', title: tr('Anniversaire de Mamie', "Grandma's birthday"), date: k(addDays(t, 6)), allDay: true, color: 'chardonneret', repeat: 'yearly' },
+    { id: 'ex8', title: tr('Week-end en forêt', 'Weekend in the forest'), date: k(addDays(mon, 12)), endDate: k(addDays(mon, 13)), allDay: true, color: 'pinson' },
+    { id: 'ex9', title: tr('Marché', 'Market'), date: k(addDays(mon, 5)), start: '10:00', end: '11:00', color: 'pinson', repeat: 'weekly' },
   ].map(e => ({ endDate: e.date, allDay: false, repeat: 'none', notes: '', example: true, ...e }));
   return EXAMPLES;
 }
@@ -4297,7 +4328,7 @@ function school(k) {
     schoolMap = new Map();
     if (S.prefs.country === 'FR' && S.prefs.zone) for (const [n, z, a, b] of SCHOOL_FR) {
       if (!z.includes(S.prefs.zone)) continue;
-      for (let d = parseKey(a), e = parseKey(b); d <= e; d = addDays(d, 1)) schoolMap.set(key(d), n);
+      for (let d = parseKey(a), e = parseKey(b); d <= e; d = addDays(d, 1)) schoolMap.set(key(d), EN && SCHOOL_EN[n] || n);
     }
   }
   return schoolMap.get(k) || null;
@@ -4333,8 +4364,8 @@ function devEvents(from, to) {
       const b = new Date(r.begin), e = new Date(Math.max(r.end, r.begin + 6e4));
       date = key(b); endDate = key(e); start = hhmm(b.getHours() * 60 + b.getMinutes()); end = hhmm(e.getHours() * 60 + e.getMinutes());
     }
-    const ev = { id: 'dev_' + r.eid + '_' + r.begin, title: r.title || '(Sans titre)', date, endDate, allDay: !!r.allDay, start, end, notes: r.desc || '', repeat: 'none', hex: /^#[0-9A-Fa-f]{6}$/.test(r.color) ? r.color : '#5A7A8C',
-      dev: { eid: String(r.eid), cal: String(r.cal), calName: cal ? cal.name : 'Agenda', writable: !!(cal && cal.writable), recurring: !!r.rrule } };
+    const ev = { id: 'dev_' + r.eid + '_' + r.begin, title: r.title || tr('(Sans titre)', '(No title)'), date, endDate, allDay: !!r.allDay, start, end, notes: r.desc || '', repeat: 'none', hex: /^#[0-9A-Fa-f]{6}$/.test(r.color) ? r.color : '#5A7A8C',
+      dev: { eid: String(r.eid), cal: String(r.cal), calName: cal ? cal.name : tr('Agenda', 'Calendar'), writable: !!(cal && cal.writable), recurring: !!r.rrule } };
     devById.set(ev.id, ev);
     return ev;
   });
@@ -4358,38 +4389,38 @@ function devSave(ev, cal) {
   try {
     r = DEV.save(JSON.stringify({ eid: ev.dev ? ev.dev.eid : '', cal: String(cal), title: ev.title, desc: ev.notes || '', allDay: !!ev.allDay, begin, end, rrule, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }));
   } catch (e) { r = ''; }
-  if (!r || r.startsWith('err')) { toast("L'agenda du téléphone a refusé l'enregistrement."); return false; }
+  if (!r || r.startsWith('err')) { toast(tr("L'agenda du téléphone a refusé l'enregistrement.", "The phone's calendar refused to save this.")); return false; }
   devCache.clear(); devById.clear(); render();
   return true;
 }
 function devDelete(eid) { try { DEV.remove(String(eid)); } catch (e) { } devCache.clear(); devById.clear(); render(); }
 function devSettingsHTML() {
-  if (!devReady()) return `<div class="sec"><h3>Agendas du téléphone</h3><div class="group"><div class="gbox"><p class="hint">Affichez ici les événements de Google Agenda, Samsung Calendar ou Outlook, et ajoutez-y les vôtres.</p><button class="btn primary" data-act="calperm">Connecter les agendas du téléphone</button></div></div></div>`;
-  if (!devCals.length) return `<div class="sec"><h3>Agendas du téléphone</h3><div class="group"><div class="gbox"><p class="hint">Aucun agenda trouvé sur ce téléphone.</p></div></div></div>`;
-  const rows = devCals.map(c => `<label class="grow calrow" style="--ev:${/^#[0-9A-Fa-f]{6}$/.test(c.color) ? c.color : '#5A7A8C'}"><i></i><span>${esc(c.name)}<small>${esc(c.account || '')}${c.writable ? '' : ' · lecture seule'}</small></span><input type="checkbox" class="switch" data-cal="${esc(String(c.id))}" ${calShown(c) ? 'checked' : ''}></label>`).join('');
+  if (!devReady()) return `<div class="sec"><h3>${tr('Agendas du téléphone', 'Phone calendars')}</h3><div class="group"><div class="gbox"><p class="hint">${tr('Affichez ici les événements de Google Agenda, Samsung Calendar ou Outlook, et ajoutez-y les vôtres.', 'See your Google Calendar, Samsung Calendar or Outlook events here, and add your own to them.')}</p><button class="btn primary" data-act="calperm">${tr('Connecter les agendas du téléphone', 'Connect the phone\'s calendars')}</button></div></div></div>`;
+  if (!devCals.length) return `<div class="sec"><h3>${tr('Agendas du téléphone', 'Phone calendars')}</h3><div class="group"><div class="gbox"><p class="hint">${tr('Aucun agenda trouvé sur ce téléphone.', 'No calendar found on this phone.')}</p></div></div></div>`;
+  const rows = devCals.map(c => `<label class="grow calrow" style="--ev:${/^#[0-9A-Fa-f]{6}$/.test(c.color) ? c.color : '#5A7A8C'}"><i></i><span>${esc(c.name)}<small>${esc(c.account || '')}${c.writable ? '' : tr(' · lecture seule', ' · read-only')}</small></span><input type="checkbox" class="switch" data-cal="${esc(String(c.id))}" ${calShown(c) ? 'checked' : ''}></label>`).join('');
   const w = devCals.filter(c => c.writable);
-  const def = `<label class="grow"><span>Nouveaux événements dans</span><select id="s-defcal"><option value="local">Mésange (dans l'appli)</option>${w.map(c => `<option value="${esc(String(c.id))}" ${String(S.prefs.defaultCal) === String(c.id) ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>`;
-  return `<div class="sec"><h3>Agendas du téléphone</h3><div class="group">${rows}${w.length ? def : ''}</div></div>`;
+  const def = `<label class="grow"><span>${tr('Nouveaux événements dans', 'New events go to')}</span><select id="s-defcal"><option value="local">${tr('Mésange (dans l\'appli)', 'Mésange (in the app)')}</option>${w.map(c => `<option value="${esc(String(c.id))}" ${String(S.prefs.defaultCal) === String(c.id) ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>`;
+  return `<div class="sec"><h3>${tr('Agendas du téléphone', 'Phone calendars')}</h3><div class="group">${rows}${w.length ? def : ''}</div></div>`;
 }
 window.__calPerm = ok => {
-  if (ok) { loadCals(); if (S.prefs.devCals == null) S.prefs.devCals = devCals.filter(c => c.visible).map(c => String(c.id)); savePrefs(); render(); toast('Agendas du téléphone connectés'); if (!$('#sheet').hidden) openSettings(); }
-  else toast("Accès refusé. Vous pouvez l'autoriser dans les réglages d'Android, rubrique Applications.");
+  if (ok) { loadCals(); if (S.prefs.devCals == null) S.prefs.devCals = devCals.filter(c => c.visible).map(c => String(c.id)); savePrefs(); render(); toast(tr('Agendas du téléphone connectés', 'Phone calendars connected')); if (!$('#sheet').hidden) openSettings(); }
+  else toast(tr("Accès refusé. Vous pouvez l'autoriser dans les réglages d'Android, rubrique Applications.", 'Access denied. You can allow it in the Android settings, under Apps.'));
 };
 window.__resume = () => { if (DEV) { loadCals(); render(); } };
 
 /* ================= colour themes ================= */
 const PALETTES = {
-  mesange: { name: 'Mésange', sw: ['#2C6787', '#ECF0E6'], light: null, dark: null },
-  sousbois: { name: 'Sous-bois', sw: ['#3E7A3A', '#EDF1E4'],
+  mesange: { name: tr('Mésange', 'Blue tit'), sw: ['#2C6787', '#ECF0E6'], light: null, dark: null },
+  sousbois: { name: tr('Sous-bois', 'Woodland'), sw: ['#3E7A3A', '#EDF1E4'],
     light: { bg: '#EDF1E4', surface: '#FAFCF5', 'surface-2': '#DFE9D3', wknd: '#E4ECD9', line: '#C9D7BD', accent: '#3E7A3A', 'accent-ink': '#FFFFFF', 'accent-soft': '#D8EACD' },
     dark: { bg: '#0F1610', surface: '#162017', 'surface-2': '#203023', wknd: '#131B14', line: '#2A3B2C', accent: '#8FCB7F', 'accent-ink': '#0C1A0D', 'accent-soft': '#1D3520' } },
-  rougegorge: { name: 'Rouge-gorge', sw: ['#AE4E28', '#F6EFE6'],
+  rougegorge: { name: tr('Rouge-gorge', 'Robin'), sw: ['#AE4E28', '#F6EFE6'],
     light: { bg: '#F6EFE6', surface: '#FFFBF6', 'surface-2': '#EDE1D3', wknd: '#F0E5D8', line: '#DCCAB6', accent: '#AE4E28', 'accent-ink': '#FFFFFF', 'accent-soft': '#F4DCCD' },
     dark: { bg: '#17120E', surface: '#201914', 'surface-2': '#2C231C', wknd: '#1B1511', line: '#3A2E25', accent: '#F0956B', 'accent-ink': '#241008', 'accent-soft': '#3B2418' } },
-  geai: { name: 'Geai', sw: ['#5A4AA6', '#EFEEF5'],
+  geai: { name: tr('Geai', 'Jay'), sw: ['#5A4AA6', '#EFEEF5'],
     light: { bg: '#EFEEF5', surface: '#FBFAFE', 'surface-2': '#E2E0EE', wknd: '#E7E5F1', line: '#CDCADD', accent: '#5A4AA6', 'accent-ink': '#FFFFFF', 'accent-soft': '#E0DBF3' },
     dark: { bg: '#121119', surface: '#1A1823', 'surface-2': '#252232', wknd: '#16141E', line: '#312D42', accent: '#B3A7EE', 'accent-ink': '#17122B', 'accent-soft': '#2A2444' } },
-  bouvreuil: { name: 'Bouvreuil', sw: ['#A53A63', '#F4EEF0'],
+  bouvreuil: { name: tr('Bouvreuil', 'Bullfinch'), sw: ['#A53A63', '#F4EEF0'],
     light: { bg: '#F4EEF0', surface: '#FDFAFB', 'surface-2': '#EADFE4', wknd: '#EFE6EA', line: '#D9C9D0', accent: '#A53A63', 'accent-ink': '#FFFFFF', 'accent-soft': '#F3D9E4' },
     dark: { bg: '#161113', surface: '#1F181B', 'surface-2': '#2B2126', wknd: '#1A1417', line: '#3A2C33', accent: '#EE90B3', 'accent-ink': '#2A0D19', 'accent-soft': '#3B2230' } },
 };
@@ -4421,8 +4452,8 @@ new MutationObserver(() => {
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme());
 
 /* ================= rendering ================= */
-const DOW = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'];
-const DOW1 = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+const DOW = tr(['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'], ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+const DOW1 = tr(['L', 'M', 'M', 'J', 'V', 'S', 'D'], ['M', 'T', 'W', 'T', 'F', 'S', 'S']);
 
 // titres du plus long au plus court : on garde le premier qui tient en entier dans l'en-tête
 function titleFor() {
@@ -4432,7 +4463,7 @@ function titleFor() {
   if (S.view === 'year') return [[String(y), '']];
   if (S.view === 'week') {
     const s = startOfWeek(c), thu = addDays(s, 3), ty2 = thu.getFullYear() !== ty ? ' ' + thu.getFullYear() : '';
-    return [[M(thu) + ty2, `Sem. ${isoWeek(s)}`], [M(thu) + ty2, `S${isoWeek(s)}`], [m(thu) + ty2, `S${isoWeek(s)}`], [m(thu), '']];
+    return [[M(thu) + ty2, tr('Sem. ', 'Week ') + isoWeek(s)], [M(thu) + ty2, tr('S', 'W') + isoWeek(s)], [m(thu) + ty2, tr('S', 'W') + isoWeek(s)], [m(thu), '']];
   }
   const W = cap(fmt(c, { weekday: 'long' })) + ' ' + c.getDate(), w = cap(fmt(c, { weekday: 'short' })) + ' ' + c.getDate();
   return [[W, fmt(c, { month: 'long' }) + yy], [W, fmt(c, { month: 'short' }) + yy], [w, fmt(c, { month: 'long' }) + yy], [w, fmt(c, { month: 'short' }) + yy], [w, ''], [String(c.getDate()), '']];
@@ -4503,18 +4534,18 @@ function viewMonth() {
       const a = o.s >= d, z = o.e <= nx, left = Math.min(sun ? 1 : 8 - wd, Math.round((o.e - d) / 864e5));
       return `<i class="pill span${a ? ' a' : ''}${z ? ' z' : ''}" style="${evStyle(o.ev)};--n:${left}">${a || mon ? `<span>${esc(o.ev.title)}</span>` : ''}</i>`;
     }).join('');
-    const label = fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }) + (h ? ', ' + h : '') + (sc ? ', ' + sc : '') + (list.length ? `, ${list.length} événement${list.length > 1 ? 's' : ''}` : '');
+    const label = fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }) + (h ? ', ' + h : '') + (sc ? ', ' + sc : '') + (list.length ? ', ' + tr(`${list.length} événement${list.length > 1 ? 's' : ''}`, plural(list.length, 'event')) : '');
     cells += `<button class="${cls.join(' ')}" data-act="day" data-k="${k}" aria-label="${esc(label)}"><span class="num">${d.getDate()}</span>${pills}${list.length > shown ? `<i class="more">+${list.length - shown}</i>` : ''}</button>`;
   }
-  const leg = anyHol || anySchool ? `<div class="legend mleg">${anySchool ? `<span><i class="lg-school"></i>Vacances scolaires${S.prefs.zone ? ' · zone ' + S.prefs.zone : ''}</span>` : ''}${anyHol ? `<span><i class="lg-hol">1</i>Jour férié</span>` : ''}</div>` : '';
+  const leg = anyHol || anySchool ? `<div class="legend mleg">${anySchool ? `<span><i class="lg-school"></i>${tr('Vacances scolaires', 'School holidays')}${S.prefs.zone ? ' · zone ' + S.prefs.zone : ''}</span>` : ''}${anyHol ? `<span><i class="lg-hol">1</i>${tr('Jour férié', 'Public holiday')}</span>` : ''}</div>` : '';
   return `<div class="month"><div class="dow">${DOW.map(x => `<span>${x}</span>`).join('')}</div><div class="mgrid">${cells}</div>${leg}</div>${dayList(c, b.get(ck) || [])}`;
 }
 
 function occTime(o, d) {
-  if (o.allDay) return '<span>Journée</span>';
+  if (o.allDay) return `<span>${tr('Journée', 'All day')}</span>`;
   const ds = d, de = addDays(d, 1);
-  const a = o.s < ds ? '…' : hhmm(o.s.getHours() * 60 + o.s.getMinutes());
-  const z = o.e > de ? '…' : hhmm(o.e.getHours() * 60 + o.e.getMinutes());
+  const a = o.s < ds ? '…' : clock(o.s.getHours() * 60 + o.s.getMinutes());
+  const z = o.e > de ? '…' : clock(o.e.getHours() * 60 + o.e.getMinutes());
   return `<span>${a}</span><small>${z}</small>`;
 }
 function dayList(d, list) {
@@ -4522,11 +4553,11 @@ function dayList(d, list) {
   const chips = (h ? `<span class="chip hol">${esc(h)}</span>` : '') + (sc ? `<span class="chip school">${esc(sc)}</span>` : '');
   const items = list.length ? list.map(o => {
     const sub = [o.ev.dev ? o.ev.dev.calName : catLabel(o.ev.color), o.ev.repeat && o.ev.repeat !== 'none' ? REPEAT[o.ev.repeat] : ''].filter(Boolean).join(' · ');
-    return `<button class="item" data-act="ev" data-id="${esc(o.ev.id)}"><span class="it-time">${occTime(o, d)}</span><span class="it-dot" style="${evStyle(o.ev)}"></span><span class="it-main"><b>${esc(o.ev.title)}</b><small>${esc(sub)}${o.ev.example ? '<span class="tag">exemple</span>' : ''}</small></span></button>`;
-  }).join('') : `<div class="empty"><span class="mini-bird">${birdSVG(birdById('rouge-gorge'), true)}</span><span>Rien de prévu ce jour-là. Touchez <b>+</b> pour ajouter un événement.</span></div>`;
-  return `<section class="daylist"><div class="dl-head"><h2>${esc(cap(fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })))}</h2><button class="btn ghost sm" data-act="goday" data-k="${k}">Voir la journée</button></div>${chips ? `<div class="chips">${chips}</div>` : ''}<div class="items">${items}</div>${exBar()}</section>`;
+    return `<button class="item" data-act="ev" data-id="${esc(o.ev.id)}"><span class="it-time">${occTime(o, d)}</span><span class="it-dot" style="${evStyle(o.ev)}"></span><span class="it-main"><b>${esc(o.ev.title)}</b><small>${esc(sub)}${o.ev.example ? `<span class="tag">${tr('exemple', 'example')}</span>` : ''}</small></span></button>`;
+  }).join('') : `<div class="empty"><span class="mini-bird">${birdSVG(birdById('rouge-gorge'), true)}</span><span>${tr('Rien de prévu ce jour-là. Touchez <b>+</b> pour ajouter un événement.', 'Nothing planned that day. Tap <b>+</b> to add an event.')}</span></div>`;
+  return `<section class="daylist"><div class="dl-head"><h2>${esc(cap(fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })))}</h2><button class="btn ghost sm" data-act="goday" data-k="${k}">${tr('Voir la journée', 'See the day')}</button></div>${chips ? `<div class="chips">${chips}</div>` : ''}<div class="items">${items}</div>${exBar()}</section>`;
 }
-const exBar = () => showingExamples() ? `<div class="exbar"><span>Ces événements sont des exemples. Ils disparaissent dès que vous ajoutez le vôtre.</span><button class="btn ghost sm" data-act="hideex">Masquer</button></div>` : '';
+const exBar = () => showingExamples() ? `<div class="exbar"><span>${tr('Ces événements sont des exemples. Ils disparaissent dès que vous ajoutez le vôtre.', 'These events are examples. They disappear as soon as you add your own.')}</span><button class="btn ghost sm" data-act="hideex">${tr('Masquer', 'Hide')}</button></div>` : '';
 
 function layout(segs) {
   segs.sort((a, b) => a.s - b.s || b.e - a.e);
@@ -4560,7 +4591,7 @@ function viewTimeline(start, n) {
     const at = `grid-area:${r + 1}/${x.a + 2}/auto/${x.z + 3}`;
     return x.h ? `<i class="pill holp" style="${at}" title="${esc(x.h)}">${esc(x.h)}</i>` : `<button class="pill ${x.o.ev.example ? 'ex' : ''}" data-act="ev" data-id="${esc(x.o.ev.id)}" style="${evStyle(x.o.ev)};${at}">${esc(x.o.ev.title)}</button>`;
   }).join('');
-  for (let hh = 1; hh < 24; hh++) hours += `<span class="hr" style="top:${hh * H}px">${hh} h</span>`;
+  for (let hh = 1; hh < 24; hh++) hours += `<span class="hr" style="top:${hh * H}px">${tr(hh + ' h', H12 ? clock(hh * 60) : hhmm(hh * 60))}</span>`;
   // vue Jour : la semaine en bandeau, pour passer d'un jour à l'autre d'un toucher
   let strip = '', band = '';
   if (!wide) {
@@ -4568,17 +4599,17 @@ function viewTimeline(start, n) {
     for (let i = 0; i < 7; i++) { const d = addDays(ws, i); strip += dayBtn(d, key(d) === k ? ' sel' : ''); }
     band = h || sc ? `<div class="dayband">${h ? `<span class="chip hol">${esc(h)}</span>` : ''}${sc ? `<span class="chip school">${esc(sc)}</span>` : ''}</div>` : '';
   }
-  const note = showingExamples() ? `<div class="tl-note"><span>Exemples : ils s'effacent dès votre premier événement.</span><button class="btn ghost sm" data-act="hideex">Masquer</button></div>`
-    : S.events.size === 0 && !devCals.length ? `<div class="tl-note"><span>Touchez un créneau pour ajouter un événement.</span></div>` : '';
-  return `<div class="tlwrap" style="--cols:${n}"><div class="wk-sticky">${wide ? `<div class="wk-head"><span></span>${head}</div>${sch ? `<div class="wk-school" title="Vacances scolaires">${sch}</div>` : ''}` : `<div class="wk-strip">${strip}</div>${band}`}<div class="wk-all">${all}</div>${note}</div><div class="tl"><div class="hours">${hours}</div>${cols}</div></div>`;
+  const note = showingExamples() ? `<div class="tl-note"><span>${tr('Exemples : ils s\'effacent dès votre premier événement.', 'Examples: they go away with your first event.')}</span><button class="btn ghost sm" data-act="hideex">${tr('Masquer', 'Hide')}</button></div>`
+    : S.events.size === 0 && !devCals.length ? `<div class="tl-note"><span>${tr('Touchez un créneau pour ajouter un événement.', 'Tap a time slot to add an event.')}</span></div>` : '';
+  return `<div class="tlwrap" style="--cols:${n}"><div class="wk-sticky">${wide ? `<div class="wk-head"><span></span>${head}</div>${sch ? `<div class="wk-school" title="${tr('Vacances scolaires', 'School holidays')}">${sch}</div>` : ''}` : `<div class="wk-strip">${strip}</div>${band}`}<div class="wk-all">${all}</div>${note}</div><div class="tl"><div class="hours">${hours}</div>${cols}</div></div>`;
 }
 // colonnes étroites de la semaine : césures françaises discrètes (Dé-jeu-ner, Den-tiste), pour ne pas couper un mot au bord
 const V = 'aeiouyàâäéèêëîïôöùûüœæ', PAIR = /^(?:[bcdfgptv][rl]|[cpst]h|gn|qu|gu)$/i;
-const syll = t => t.replace(/[\p{L}]{6,}/gu, w => { let o = w[0]; const v = i => V.includes((w[i] || '').toLowerCase());
+const syll = t => EN ? t : t.replace(/[\p{L}]{6,}/gu, w => { let o = w[0]; const v = i => V.includes((w[i] || '').toLowerCase());
   for (let i = 1; i < w.length; i++) { const two = PAIR.test(w[i] + (w[i + 1] || '')), cut = i > 1 && w.length - i > 2 && !v(i) && (v(i - 1) ? v(i + 1) || (two && v(i + 2)) : v(i + 1) && !PAIR.test(w[i - 1] + w[i]) || (two && v(i + 2) && !v(i - 1))); o += (cut ? '\u00AD' : '') + w[i]; } return o; });
 function blk(g, n) {
   const ev = g.o.ev, e = Math.min(g.e, 1440), top = g.s / 60 * H, ht = Math.max(18, (e - g.s) / 60 * H - 2);
-  const t0 = hhmm(Math.round(g.s)), t1 = e >= 1440 ? '24:00' : hhmm(Math.round(e)), time = `${t0}–${t1}`;
+  const t0 = clock(Math.round(g.s)), t1 = clock(Math.round(e)), time = `${t0}–${t1}`;
   return `<button class="blk${ev.example ? ' ex' : ''}${ht < 34 ? ' sm' : ''}" data-act="ev" data-id="${esc(ev.id)}" data-s="${g.s}" data-e="${e}" data-os="${g.o.s.getTime()}" data-oe="${g.o.e.getTime()}" style="${evStyle(ev)};top:${top}px;height:${ht}px;left:calc(${g.col} * 100% / ${g.n} + 1px);width:calc(100% / ${g.n} - 2px)" aria-label="${esc(ev.title + ', ' + time)}"><b>${esc(n > 1 && ht >= 34 ? syll(ev.title) : ev.title)}</b>${ht > 34 ? `<span>${t0}<i class="te">–${t1}</i></span>` : ''}${n === 1 && ev.notes && ht > 64 ? `<span class="nt">${esc(ev.notes)}</span>` : ''}${canEdit(ev) && ht >= GRIP_MIN ? '<i class="grip" aria-hidden="true"></i>' : ''}</button>`;
 }
 function placeNow() { const el = $('#now'); if (el) { const d = new Date(); el.style.top = ((d.getHours() * 60 + d.getMinutes()) / 60 * H) + 'px'; } }
@@ -4597,8 +4628,8 @@ function viewYear() {
     }
     html += `<section class="mini${m === cm ? ' cur' : ''}"><button class="mini-title" data-act="month" data-m="${m}">${fmt(first, { month: 'long' })}</button><div class="mini-grid">${g}</div></section>`;
   }
-  const schoolLeg = S.prefs.country === 'FR' && S.prefs.zone ? `<span><i style="background:var(--school-soft);box-shadow:inset 0 0 0 1px var(--school)"></i>Vacances zone ${S.prefs.zone}</span>` : '';
-  return `<div class="year">${html}</div><div class="legend"><span><i class="lg-hol">1</i>Jours fériés · ${esc(COUNTRIES[S.prefs.country])}</span>${schoolLeg}<span><i class="lg-ev"></i>Événement</span></div>`;
+  const schoolLeg = S.prefs.country === 'FR' && S.prefs.zone ? `<span><i style="background:var(--school-soft);box-shadow:inset 0 0 0 1px var(--school)"></i>${tr('Vacances zone ', 'School holidays, zone ')}${S.prefs.zone}</span>` : '';
+  return `<div class="year">${html}</div><div class="legend">${S.prefs.country ? `<span><i class="lg-hol">1</i>${tr('Jours fériés', 'Public holidays')} · ${esc(COUNTRIES[S.prefs.country])}</span>` : ''}${schoolLeg}<span><i class="lg-ev"></i>${tr('Événement', 'Event')}</span></div>`;
 }
 
 /* ================= navigation ================= */
@@ -4778,7 +4809,8 @@ const growArea = t => { if (!t || t.hidden) return; t.style.height = 'auto'; t.s
    (14h, 14h30, à 9h, de 14h à 16h, 14h-15h30, midi), une durée (pendant 2h, pendant 30 min) ou « toute la journée »,
    et renvoie le titre sans ces mots. */
 const WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-function parseQuick(text, now = new Date()) {
+const parseQuick = (text, now) => (EN ? parseQuickEn : parseQuickFr)(text, now);
+function parseQuickFr(text, now = new Date()) {
   const L = '(?<![\\p{L}\\d])', R = '(?![\\p{L}\\d])', T = '(\\d{1,2})(?:\\s*h\\s*(\\d{2})?|:(\\d{2}))';
   const MO = '(janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre)';
   const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -4811,8 +4843,57 @@ function parseQuick(text, now = new Date()) {
   title = title.charAt(0).toUpperCase() + title.slice(1);
   return { found, title, date: date ? key(date) : null, start: start == null ? null : hhmm(start), end: end == null ? null : hhmm(end), allDay };
 }
+// la même chose en anglais : « Dentist Tuesday 2pm », « Lunch with Tom on 12 May from 12 to 2pm », « Yoga tomorrow 18:30 for 90 min »…
+const WD_EN = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+function parseQuickEn(text, now = new Date()) {
+  const L = '(?<![\\p{L}\\d])', R = '(?![\\p{L}\\d])', AP = '([ap]m|[ap]\\.m\\.)', HM = '(\\d{1,2})(?:[:.](\\d{2}))?';
+  const MO = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)', TH = '(\\d{1,2})(?:st|nd|rd|th)?';
+  const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let s = ' ' + text + ' ', date = null, start = null, end = null, dur = 0, allDay = false;
+  const take = (re, fn) => { const m = s.match(new RegExp(L + re + R, 'iu')); if (!m || fn(m) === false) return; s = s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length); };
+  const at = (h, m, ap) => { h = +h; m = +(m || 0); if (m > 59) return null; if (!ap) return h <= 23 ? h * 60 + m : null; return h < 1 || h > 12 ? null : (h % 12 + (/^p/i.test(ap) ? 12 : 0)) * 60 + m; };
+  const month = w => ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(w.slice(0, 3).toLowerCase());
+  // une date sans année déjà passée : l'an prochain
+  const future = (y, m, d) => { let x = new Date(y ?? t0.getFullYear(), m, d); if (y == null && x < t0) x = new Date(t0.getFullYear() + 1, m, d); return x.getMonth() === m ? x : null; };
+  const onDate = (y, m, d) => { const x = future(y ? +y : null, m, +d); if (!x) return false; date = x; };
+  take('all[-\\s]day(?:\\s+long)?', () => { allDay = true; });
+  take('(?:(?:from|between)\\s+)?' + HM + '\\s*' + AP + '?\\s*(?:-|–|to|until|till|and)\\s*' + HM + '\\s*' + AP + '?', m => {
+    if (!m[3] && !m[6] && !(m[2] && m[5])) return false;               // « 2-4 » tout seul n'est pas une heure
+    let a = at(m[1], m[2], m[3] || m[6]), b = at(m[4], m[5], m[6] || m[3]);
+    if (a != null && b != null && b <= a) { if (!m[3]) a = at(m[1], m[2], 'am'); else if (!m[6]) b = at(m[4], m[5], 'pm'); }   // 11-2pm, 10am-2
+    if (a == null || b == null || b <= a) return false;
+    start = a; end = b;
+  });
+  if (start == null) take('(?:(?:at|from|around)\\s+)?' + HM + '\\s*' + AP, m => { const a = at(m[1], m[2], m[3]); if (a == null) return false; start = a; });
+  if (start == null) take('(?:(?:at|from|around)\\s+)?(\\d{1,2}):(\\d{2})', m => { const a = at(m[1], m[2]); if (a == null) return false; start = a; });
+  if (start == null) take('(?:(?:at|from|around)\\s+)?(?:noon|midday)', () => { start = 12 * 60; });
+  take('for\\s+(\\d{1,2})(\\.5)?\\s*(?:h|hrs?|hours?)(?:\\s*(\\d{2})(?:\\s*min)?)?', m => { dur = +m[1] * 60 + (m[2] ? 30 : +(m[3] || 0)); });
+  if (!dur) take('for\\s+(\\d{1,3})\\s*min(?:ute)?s?', m => { dur = +m[1]; });
+  if (!dur) take('for\\s+(half\\s+)?an\\s+hour', m => { dur = m[1] ? 30 : 60; });
+  take('(?:the\\s+)?day\\s+after\\s+tomorrow', () => { date = addDays(t0, 2); });
+  if (!date) take('tomorrow', () => { date = addDays(t0, 1); });
+  if (!date) take('today|tonight|this\\s+evening', m => { date = t0; if (!/today/i.test(m[0]) && start == null) start = 19 * 60; });
+  const setDay = (w, next) => { let n = (WD_EN.indexOf(w.slice(0, 3).toLowerCase()) - t0.getDay() + 7) % 7; if (next && n === 0) n = 7; date = addDays(t0, n); };
+  // « Good Friday », « Easter Monday », « Ash Wednesday »… sont des noms de fêtes, pas un jour à interpréter
+  if (!date) take('(?:(?:on|this|(next))\\s+)?(?<!(?:good|black|holy|cyber|easter|shrove|ash|palm|whit|maundy|pancake)\\s+)((?:sun|mon|tues|wednes|thurs|fri|satur)day)', m => setDay(m[2], m[1]));
+  // abréviations : après « on », « this », « next », ou tout à la fin (« Dentist Tue 2pm »), pour ne pas lire « sun cream » comme un dimanche
+  if (!date) take('(?:on|this|(next))\\s+(sun|mon|tues?|wed|thu(?:rs?)?|fri|sat)', m => setDay(m[2], m[1]));
+  if (!date) take('(?<!the\\s+)(mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)(?=\\s*$)', m => setDay(m[1]));
+  if (!date) take('(?:(?:on\\s+)?the\\s+|on\\s+)?' + TH + '\\s+(?:of\\s+)?' + MO + '(?:,?\\s+(\\d{4}))?', m => onDate(m[3], month(m[2]), m[1]));
+  if (!date) take('(?:on\\s+)?' + MO + '\\s+(?:the\\s+)?' + TH + '(?:,?\\s+(\\d{4}))?', m => onDate(m[3], month(m[1]), m[2]));
+  // 12/11 : mois d'abord aux États-Unis, jour d'abord ailleurs
+  if (!date) take('(?:on\\s+)?(\\d{1,2})/(\\d{1,2})(?:/(\\d{2}|\\d{4}))?', m => { const [d, mo] = MONTH_FIRST ? [m[2], m[1]] : [m[1], m[2]]; return +mo >= 1 && +mo <= 12 ? onDate(m[3] && (m[3].length === 2 ? '20' + m[3] : m[3]), mo - 1, d) : false; });
+  if (!date) take('(?:on\\s+)?the\\s+(\\d{1,2})(?:st|nd|rd|th)', m => { const d = +m[1]; let x = new Date(t0.getFullYear(), t0.getMonth(), d); if (x < t0) x = new Date(t0.getFullYear(), t0.getMonth() + 1, d); if (x.getDate() !== d) return false; date = x; });
+  if (start != null && end == null) end = Math.min(1439, start + (dur || 60));
+  const found = !!(date || start != null || allDay);
+  let title = s.replace(/\s+/g, ' ').replace(/^[\s,;:·–-]+|[\s,;:·–-]+$/g, '');
+  if (found) title = title.replace(/\s(?:on|at|the|from)$/i, '');   // « Dinner on 14 July » → « Dinner »
+  title = title.charAt(0).toUpperCase() + title.slice(1);
+  return { found, title, date: date ? key(date) : null, start: start == null ? null : hhmm(start), end: end == null ? null : hhmm(end), allDay };
+}
 // catégorie proposée d'après le titre, seulement si elle porte encore son nom d'origine
-const CAT_HINTS = [['chardonneret', /anniv/i], ['bouvreuil', /\b(?:dentiste|m[ée]decin|docteur|dr\b|kin[ée]|ophtalmo|pharmacie|vaccin|h[ôo]pital|ost[ée]o|orthodontiste|v[ée]t[ée]rinaire|prise de sang)/i], ['geai', /\b(?:yoga|sport|foot|piscine|natation|gym|tennis|footing|running|rando|v[ée]lo|danse|judo|basket|rugby|pilates|escalade)/i]];
+const CAT_HINTS = tr([['chardonneret', /anniv/i], ['bouvreuil', /\b(?:dentiste|m[ée]decin|docteur|dr\b|kin[ée]|ophtalmo|pharmacie|vaccin|h[ôo]pital|ost[ée]o|orthodontiste|v[ée]t[ée]rinaire|prise de sang)/i], ['geai', /\b(?:yoga|sport|foot|piscine|natation|gym|tennis|footing|running|rando|v[ée]lo|danse|judo|basket|rugby|pilates|escalade)/i]],
+  [['chardonneret', /birthday/i], ['bouvreuil', /\b(?:dentist|doctor|dr\b|physio|optician|pharmacy|vaccin|hospital|osteopath|orthodontist|vet\b|blood test|check-?up)/i], ['geai', /\b(?:yoga|sport|football|soccer|swim|pool|gym|tennis|jogging|run\b|running|hike|hiking|cycling|dance|judo|basketball|rugby|pilates|climbing)/i]]);
 const guessColor = t => { const h = CAT_HINTS.find(([id, re]) => re.test(t) && !(S.prefs.labels && S.prefs.labels[id])); return h ? h[0] : null; };
 function openEditor(opts = {}) {
   const src = opts.ev || null, isEx = !!(src && src.example);
@@ -4824,30 +4905,30 @@ function openEditor(opts = {}) {
   const v = src ? { ...src, endDate: src.endDate || src.date } : { title: '', date: d, endDate: d, allDay: !!opts.allDay, start: hhmm(st), end: hhmm(en), color: 'mesange', repeat: 'none', until: '', notes: '' };
   const wcals = writableCals();
   const curCal = src ? (src.dev ? src.dev.cal : 'local') : (wcals.some(c => String(c.id) === String(S.prefs.defaultCal)) ? String(S.prefs.defaultCal) : 'local');
-  const calSel = wcals.length ? `<label class="grow"><span>Agenda</span><select id="f-cal"><option value="local">Mésange (dans l'appli)</option>${wcals.map(c => `<option value="${c.id}" ${String(c.id) === curCal ? 'selected' : ''}>${esc(c.name)}${c.account && c.account !== c.name ? ' · ' + esc(c.account) : ''}</option>`).join('')}</select></label>` : '';
+  const calSel = wcals.length ? `<label class="grow"><span>${tr('Agenda', 'Calendar')}</span><select id="f-cal"><option value="local">${tr('Mésange (dans l\'appli)', 'Mésange (in the app)')}</option>${wcals.map(c => `<option value="${c.id}" ${String(c.id) === curCal ? 'selected' : ''}>${esc(c.name)}${c.account && c.account !== c.name ? ' · ' + esc(c.account) : ''}</option>`).join('')}</select></label>` : '';
   const sw = COLORS.map(c => `<label class="sw" style="--ev:var(--c-${c.id})"><input type="radio" name="color" value="${c.id}" ${colorOk(v.color) === c.id ? 'checked' : ''}><i></i><span>${esc(catLabel(c.id))}</span></label>`).join('');
   const rep = Object.entries(REPEAT).map(([k, l]) => `<option value="${k}" ${(v.repeat || 'none') === k ? 'selected' : ''}>${l}</option>`).join('');
   const html = `<form class="form ${v.allDay ? 'allday' : ''}" id="evForm" novalidate>
-    <div class="sh-head frm">${closeX('Annuler')}<h2>${src ? (isEx ? 'Exemple' : 'Modifier') : 'Nouvel événement'}</h2><button type="submit" class="btn primary">Enregistrer</button></div>
-    ${isEx ? `<p class="note">C'est un exemple. En l'enregistrant, il devient un vrai événement de votre agenda.</p>` : ''}
-    <input type="text" class="title-input" id="f-title" aria-label="Titre de l'événement" placeholder="${src ? "Titre de l'événement" : 'Ex. : Dentiste mardi 14h'}" value="${esc(v.title)}" autocomplete="off" maxlength="120" ${src ? '' : 'data-autofocus'}>
-    <p class="err-msg" id="f-err" hidden>Ajoutez un titre pour enregistrer.</p>
+    <div class="sh-head frm">${closeX(tr('Annuler', 'Cancel'))}<h2>${src ? (isEx ? tr('Exemple', 'Example') : tr('Modifier', 'Edit')) : tr('Nouvel événement', 'New event')}</h2><button type="submit" class="btn primary">${tr('Enregistrer', 'Save')}</button></div>
+    ${isEx ? `<p class="note">${tr('C\'est un exemple. En l\'enregistrant, il devient un vrai événement de votre agenda.', 'This is an example. Save it and it becomes a real event in your calendar.')}</p>` : ''}
+    <input type="text" class="title-input" id="f-title" aria-label="${tr("Titre de l'événement", 'Event title')}" placeholder="${src ? tr("Titre de l'événement", 'Event title') : tr('Ex. : Dentiste mardi 14h', H12 ? 'E.g. Dentist Tuesday 2pm' : 'E.g. Dentist Tuesday 14:00')}" value="${esc(v.title)}" autocomplete="off" maxlength="120" ${src ? '' : 'data-autofocus'}>
+    <p class="err-msg" id="f-err" hidden>${tr('Ajoutez un titre pour enregistrer.', 'Add a title to save.')}</p>
     ${src ? '' : `<p class="quick" id="f-quick" aria-live="polite" hidden></p>`}
     <div class="group">
-      <label class="grow" for="f-allday"><span>Toute la journée</span><input type="checkbox" class="switch" id="f-allday" ${v.allDay ? 'checked' : ''}></label>
-      <div class="grow dt"><span>Début</span><span class="ctl"><input type="date" id="f-date" value="${esc(v.date)}" aria-label="Date de début" required><input type="time" class="t-only" id="f-start" value="${esc(v.start || '09:00')}" aria-label="Heure de début" step="300"></span></div>
-      <div class="grow dt"><span>Fin</span><span class="ctl"><input type="date" id="f-enddate" value="${esc(v.endDate)}" aria-label="Date de fin"><input type="time" class="t-only" id="f-end" value="${esc(v.end || '10:00')}" aria-label="Heure de fin" step="300"></span></div>
+      <label class="grow" for="f-allday"><span>${tr('Toute la journée', 'All day')}</span><input type="checkbox" class="switch" id="f-allday" ${v.allDay ? 'checked' : ''}></label>
+      <div class="grow dt"><span>${tr('Début', 'Start')}</span><span class="ctl"><input type="date" id="f-date" value="${esc(v.date)}" aria-label="${tr('Date de début', 'Start date')}" required><input type="time" class="t-only" id="f-start" value="${esc(v.start || '09:00')}" aria-label="${tr('Heure de début', 'Start time')}" step="300"></span></div>
+      <div class="grow dt"><span>${tr('Fin', 'End')}</span><span class="ctl"><input type="date" id="f-enddate" value="${esc(v.endDate)}" aria-label="${tr('Date de fin', 'End date')}"><input type="time" class="t-only" id="f-end" value="${esc(v.end || '10:00')}" aria-label="${tr('Heure de fin', 'End time')}" step="300"></span></div>
     </div>
-    <div class="sec" id="swField" ${curCal !== 'local' ? 'hidden' : ''}><h3>Catégorie</h3><div class="swatches">${sw}</div></div>
+    <div class="sec" id="swField" ${curCal !== 'local' ? 'hidden' : ''}><h3>${tr('Catégorie', 'Category')}</h3><div class="swatches">${sw}</div></div>
     <div class="group">
       ${calSel}
-      ${DEV ? `<label class="grow" id="remWrap" ${curCal !== 'local' ? 'hidden' : ''}><span>Rappel</span><select id="f-remind">${REMIND_OPTS.map(([k, l]) => `<option value="${k}" ${String(v.remind ?? 'default') === k ? 'selected' : ''}>${k === 'default' ? `Par défaut (${remindLabel(S.prefs.remindOn ? S.prefs.remindDefault : -1)})` : l}</option>`).join('')}</select></label>` : ''}
-      <label class="grow"><span>Répétition</span><select id="f-repeat">${rep}</select></label>
-      <label class="grow" id="untilWrap" ${(v.repeat || 'none') === 'none' ? 'hidden' : ''}><span>Jusqu'au</span><input type="date" id="f-until" value="${esc(v.until || '')}"></label>
+      ${DEV ? `<label class="grow" id="remWrap" ${curCal !== 'local' ? 'hidden' : ''}><span>${tr('Rappel', 'Reminder')}</span><select id="f-remind">${REMIND_OPTS.map(([k, l]) => `<option value="${k}" ${String(v.remind ?? 'default') === k ? 'selected' : ''}>${k === 'default' ? `${tr('Par défaut', 'Default')} (${remindLabel(S.prefs.remindOn ? S.prefs.remindDefault : -1)})` : l}</option>`).join('')}</select></label>` : ''}
+      <label class="grow"><span>${tr('Répétition', 'Repeat')}</span><select id="f-repeat">${rep}</select></label>
+      <label class="grow" id="untilWrap" ${(v.repeat || 'none') === 'none' ? 'hidden' : ''}><span>${tr('Jusqu\'au', 'Until')}</span><input type="date" id="f-until" value="${esc(v.until || '')}"></label>
     </div>
-    <p class="hint" id="calHint" ${curCal === 'local' ? 'hidden' : ''}>La couleur suit celle de l'agenda du téléphone.</p>
-    <div class="sec"><h3>Notes</h3>${looksHtml(v.notes) ? `<div class="note-view" id="f-notes-view" role="button" tabindex="0" aria-label="Notes, toucher pour modifier">${noteHTML(v.notes)}</div>` : ''}<textarea id="f-notes" aria-label="Notes" placeholder="Lieu, détails, liste…" ${looksHtml(v.notes) ? 'hidden' : ''}>${esc(noteText(v.notes))}</textarea></div>
-    <div id="delZone">${src ? (isEx ? `<div class="sheet-foot"><button type="button" class="btn ghost" data-act="hideex">Masquer tous les exemples</button></div>` : `<div class="sheet-foot"><button type="button" class="btn danger" id="delBtn">Supprimer l'événement</button></div>`) : ''}</div>
+    <p class="hint" id="calHint" ${curCal === 'local' ? 'hidden' : ''}>${tr('La couleur suit celle de l\'agenda du téléphone.', 'The colour follows the phone\'s calendar.')}</p>
+    <div class="sec"><h3>Notes</h3>${looksHtml(v.notes) ? `<div class="note-view" id="f-notes-view" role="button" tabindex="0" aria-label="${tr('Notes, toucher pour modifier', 'Notes, tap to edit')}">${noteHTML(v.notes)}</div>` : ''}<textarea id="f-notes" aria-label="Notes" placeholder="${tr('Lieu, détails, liste…', 'Place, details, list…')}" ${looksHtml(v.notes) ? 'hidden' : ''}>${esc(noteText(v.notes))}</textarea></div>
+    <div id="delZone">${src ? (isEx ? `<div class="sheet-foot"><button type="button" class="btn ghost" data-act="hideex">${tr('Masquer tous les exemples', 'Hide all examples')}</button></div>` : `<div class="sheet-foot"><button type="button" class="btn danger" id="delBtn">${tr('Supprimer l\'événement', 'Delete event')}</button></div>`) : ''}</div>
   </form>`;
   openSheet(html, sh => {
     const f = sh.querySelector('#evForm'), g = id => sh.querySelector('#' + id);
@@ -4906,7 +4987,7 @@ function openEditor(opts = {}) {
         }
         const thisYear = !q.date || +q.date.slice(0, 4) === today().getFullYear();
         const dl = q.date ? fmt(parseKey(q.date), { weekday: 'long', day: 'numeric', month: 'long', ...(thisYear ? {} : { year: 'numeric' }) }) : '';
-        out.innerHTML = `Compris : <b>${esc(q.title)}</b>${dl ? ' · ' + esc(dl) : ''}${q.allDay ? ' · toute la journée' : q.start ? ` · ${q.start}–${q.end}` : ''} <button type="button" class="quick-x">Garder le titre entier</button>`;
+        out.innerHTML = `${tr('Compris :', 'Understood:')} <b>${esc(q.title)}</b>${dl ? ' · ' + esc(dl) : ''}${q.allDay ? tr(' · toute la journée', ' · all day') : q.start ? ` · ${clockOf(q.start)}–${clockOf(q.end)}` : ''} <button type="button" class="quick-x">${tr('Garder le titre entier', 'Keep the whole title')}</button>`;
         out.hidden = false;
       };
       g('f-title').addEventListener('input', onTitle);
@@ -4915,12 +4996,12 @@ function openEditor(opts = {}) {
     const delBtnHTML = g('delBtn') ? g('delZone').innerHTML : '';
     const askDelete = () => {
       const series = src.repeat && src.repeat !== 'none';
-      g('delZone').innerHTML = `<div class="confirm"><span>${series ? 'Supprimer toute la série ?' : 'Supprimer cet événement ?'}</span><span><button type="button" class="btn soft sm" id="delNo">Garder</button> <button type="button" class="btn danger solid sm" id="delYes">Supprimer</button></span></div>`;
+      g('delZone').innerHTML = `<div class="confirm"><span>${series ? tr('Supprimer toute la série ?', 'Delete the whole series?') : tr('Supprimer cet événement ?', 'Delete this event?')}</span><span><button type="button" class="btn soft sm" id="delNo">${tr('Garder', 'Keep')}</button> <button type="button" class="btn danger solid sm" id="delYes">${tr('Supprimer', 'Delete')}</button></span></div>`;
       g('delNo').addEventListener('click', () => { g('delZone').innerHTML = delBtnHTML; g('delBtn').addEventListener('click', askDelete); g('delBtn').focus(); });
       g('delYes').addEventListener('click', () => {
-        if (src.dev) { devDelete(src.dev.eid); closeSheet(); toast('Événement supprimé'); return; }
+        if (src.dev) { devDelete(src.dev.eid); closeSheet(); toast(tr('Événement supprimé', 'Event deleted')); return; }
         const kept = { ...src }; removeEvent(src.id); closeSheet();
-        toast(series ? 'Série supprimée' : 'Événement supprimé', () => putEvent(kept));
+        toast(series ? tr('Série supprimée', 'Series deleted') : tr('Événement supprimé', 'Event deleted'), () => putEvent(kept));
       });
       g('delNo').focus();
     };
@@ -4953,18 +5034,18 @@ function openEditor(opts = {}) {
       S.cursor = parseKey(date); render(); closeSheet();
       const party = (isNew || src.title !== title) ? festiveFor(title) : null;
       if (party) celebrate(party);
-      else if (isNew && S.events.size === 1) toast('Événement ajouté. Astuce : en vue Semaine ou Jour, un appui long permet de le déplacer.');
-      else toast(isNew ? 'Événement ajouté' : 'Modifications enregistrées');
+      else if (isNew && S.events.size === 1) toast(tr('Événement ajouté. Astuce : en vue Semaine ou Jour, un appui long permet de le déplacer.', 'Event added. Tip: in the Week or Day view, press and hold to move it.'));
+      else toast(isNew ? tr('Événement ajouté', 'Event added') : tr('Modifications enregistrées', 'Changes saved'));
     });
   });
 }
 function openDevReadonly(ev) {
-  const when = ev.allDay ? (ev.date === ev.endDate ? fmtDay(ev.date) : `${fmtDay(ev.date)} → ${fmtDay(ev.endDate)}`) : `${fmtDay(ev.date)} · ${ev.start}–${ev.end}`;
-  openSheet(`<div class="sh-head lead"><h2>Agenda du téléphone</h2>${closeX()}</div>
-  <div class="form"><div class="devcard" style="--ev:${ev.hex}"><i></i><div><h3>${esc(ev.title)}</h3><p>${esc(when)}</p><p class="hint">${esc(ev.dev.calName)}${ev.dev.recurring ? ' · se répète' : ''}</p></div></div>
+  const when = ev.allDay ? (ev.date === ev.endDate ? fmtDay(ev.date) : `${fmtDay(ev.date)} → ${fmtDay(ev.endDate)}`) : `${fmtDay(ev.date)} · ${clockOf(ev.start)}–${clockOf(ev.end)}`;
+  openSheet(`<div class="sh-head lead"><h2>${tr('Agenda du téléphone', 'Phone calendar')}</h2>${closeX()}</div>
+  <div class="form"><div class="devcard" style="--ev:${ev.hex}"><i></i><div><h3>${esc(ev.title)}</h3><p>${esc(when)}</p><p class="hint">${esc(ev.dev.calName)}${ev.dev.recurring ? tr(' · se répète', ' · repeats') : ''}</p></div></div>
   ${ev.notes ? `<div class="note note-rich">${noteHTML(ev.notes)}</div>` : ''}
-  <p class="hint">${ev.dev.recurring ? "Les événements répétitifs des autres agendas se modifient dans leur appli." : 'Cet agenda est en lecture seule.'}</p>
-  <button class="btn soft" data-act="devopen" data-eid="${esc(ev.dev.eid)}">Ouvrir dans l'agenda du téléphone</button></div>`);
+  <p class="hint">${ev.dev.recurring ? tr("Les événements répétitifs des autres agendas se modifient dans leur appli.", 'Repeating events from other calendars are edited in their own app.') : tr('Cet agenda est en lecture seule.', 'This calendar is read-only.')}</p>
+  <button class="btn soft" data-act="devopen" data-eid="${esc(ev.dev.eid)}">${tr('Ouvrir dans l\'agenda du téléphone', 'Open in the phone\'s calendar')}</button></div>`);
 }
 
 let installEvt = null;
@@ -4976,15 +5057,15 @@ function backupData() {
   return { app: 'mesange-agenda', v: 1, at: new Date().toISOString(), events: [...S.events.values()], prefs };
 }
 async function exportBackup() {
-  const name = `mesange-sauvegarde-${key(today())}.json`, txt = JSON.stringify(backupData(), null, 1);
+  const name = `mesange-${tr('sauvegarde', 'backup')}-${key(today())}.json`, txt = JSON.stringify(backupData(), null, 1);
   // appli Android : sélecteur de fichiers du téléphone (réponse dans window.__fileSaved)
-  if (DEV && DEV.saveFile) { try { DEV.saveFile(name, txt); } catch (e) { toast("Impossible d'enregistrer le fichier."); } return; }
+  if (DEV && DEV.saveFile) { try { DEV.saveFile(name, txt); } catch (e) { toast(tr("Impossible d'enregistrer le fichier.", 'The file could not be saved.')); } return; }
   // artefact claude.ai : le visiteur confirme l'enregistrement
   if (window.claude && typeof window.claude.use === 'function') {
     const dl = await window.claude.use('downloads').catch(() => null);
     if (dl) {
-      try { await dl.save({ filename: name, data: txt }); toast('Sauvegarde enregistrée'); }
-      catch (e) { if (!e || e.code !== 'declined') toast("L'enregistrement de fichiers n'est pas disponible ici."); }
+      try { await dl.save({ filename: name, data: txt }); toast(tr('Sauvegarde enregistrée', 'Backup saved')); }
+      catch (e) { if (!e || e.code !== 'declined') toast(tr("L'enregistrement de fichiers n'est pas disponible ici.", 'Saving files is not available here.')); }
       return;
     }
   }
@@ -4993,27 +5074,28 @@ async function exportBackup() {
   a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = name;
   document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-  toast('Sauvegarde téléchargée');
+  toast(tr('Sauvegarde téléchargée', 'Backup downloaded'));
 }
-window.__fileSaved = ok => toast(ok ? 'Sauvegarde enregistrée' : "La sauvegarde n'a pas été enregistrée.");
+window.__fileSaved = ok => toast(ok ? tr('Sauvegarde enregistrée', 'Backup saved') : tr("La sauvegarde n'a pas été enregistrée.", 'The backup was not saved.'));
 function pickBackup() {
-  if (DEV && DEV.openFile) { try { DEV.openFile(); } catch (e) { toast("Impossible d'ouvrir le sélecteur de fichiers."); } return; }
+  if (DEV && DEV.openFile) { try { DEV.openFile(); } catch (e) { toast(tr("Impossible d'ouvrir le sélecteur de fichiers.", 'The file picker could not be opened.')); } return; }
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
-  inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; if (f) f.text().then(readBackup, () => toast('Fichier illisible.')); });
+  inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; if (f) f.text().then(readBackup, () => toast(tr('Fichier illisible.', 'This file cannot be read.'))); });
   inp.click();
 }
-window.__fileOpened = txt => { if (txt) readBackup(txt); else toast('Fichier illisible.'); };
+window.__fileOpened = txt => { if (txt) readBackup(txt); else toast(tr('Fichier illisible.', 'This file cannot be read.')); };
 function readBackup(txt) {
   let o = null; try { o = JSON.parse(txt); } catch (e) { }
-  if (!o || o.app !== 'mesange-agenda' || !Array.isArray(o.events)) { toast("Ce fichier n'est pas une sauvegarde de Mésange."); return; }
+  if (!o || o.app !== 'mesange-agenda' || !Array.isArray(o.events)) { toast(tr("Ce fichier n'est pas une sauvegarde de Mésange.", 'This file is not a Mésange backup.')); return; }
   const evs = o.events.filter(e => e && typeof e.id === 'string' && typeof e.title === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.date || ''))
     .map(e => ({ endDate: e.date, allDay: false, start: '09:00', end: '10:00', color: 'mesange', repeat: 'none', until: '', notes: '', ...e }));
   const p = o.prefs || {}, nb = Object.keys(p.carnet || {}).length, nt = Object.keys(p.herbier || {}).length;
   const when = o.at ? fmt(new Date(o.at), { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-  openSheet(`<div class="sh-head"><button class="btn ghost" data-act="close">Annuler</button><h2>Importer</h2><span></span></div>
-  <div class="form"><p>Sauvegarde${when ? ' du ' + esc(when) : ''} : <b>${evs.length}</b> événement${evs.length > 1 ? 's' : ''}, <b>${nb}</b> oiseau${nb > 1 ? 'x' : ''} et <b>${nt}</b> feuille${nt > 1 ? 's' : ''}.</p>
-    <p class="hint">Les événements s'ajoutent à votre agenda (un événement déjà présent est remplacé par sa version sauvegardée). Le carnet et l'herbier sont réunis. Les réglages (thème, pays, couleurs…) reprennent ceux de la sauvegarde.</p>
-    <button class="btn primary" id="bkGo">Importer</button></div>`, sh => {
+  openSheet(`<div class="sh-head"><button class="btn ghost" data-act="close">${tr('Annuler', 'Cancel')}</button><h2>${tr('Importer', 'Import')}</h2><span></span></div>
+  <div class="form"><p>${tr(`Sauvegarde${when ? ' du ' + esc(when) : ''} : <b>${evs.length}</b> événement${evs.length > 1 ? 's' : ''}, <b>${nb}</b> oiseau${nb > 1 ? 'x' : ''} et <b>${nt}</b> feuille${nt > 1 ? 's' : ''}.`,
+      `Backup${when ? ' from ' + esc(when) : ''}: ${plural(evs.length, 'event')}, ${plural(nb, 'bird')} and ${nt === 1 ? '1 leaf' : nt + ' leaves'}.`)}</p>
+    <p class="hint">${tr('Les événements s\'ajoutent à votre agenda (un événement déjà présent est remplacé par sa version sauvegardée). Le carnet et l\'herbier sont réunis. Les réglages (thème, pays, couleurs…) reprennent ceux de la sauvegarde.', 'The events are added to your calendar (an event you already have is replaced by its saved version). The notebook and herbarium are merged. Settings (theme, country, colours…) are taken from the backup.')}</p>
+    <button class="btn primary" id="bkGo">${tr('Importer', 'Import')}</button></div>`, sh => {
     sh.querySelector('#bkGo').addEventListener('click', () => { applyBackup(evs, p); closeSheet(); });
   });
 }
@@ -5029,49 +5111,49 @@ function applyBackup(evs, p) {
   for (const k of Object.keys(known)) if (k in p && typeof p[k] === typeof known[k] || (k in p && known[k] === null)) restored[k] = p[k];
   S.prefs = fixPrefs({ ...S.prefs, ...restored, ...keep, carnet: union(S.prefs.carnet, p.carnet), herbier: union(S.prefs.herbier, p.herbier), quizBest: Math.max(S.prefs.quizBest || 0, +p.quizBest || 0), lookBest: Math.max(S.prefs.lookBest || 0, +p.lookBest || 0), leafBest: Math.max(S.prefs.leafBest || 0, +p.leafBest || 0) });
   savePrefs(); saveLocal(); applyTheme(); resetCaches(); render(); paintVisitor();
-  toast(`Sauvegarde importée : ${evs.length} événement${evs.length > 1 ? 's' : ''}`);
+  toast(tr(`Sauvegarde importée : ${evs.length} événement${evs.length > 1 ? 's' : ''}`, `Backup imported: ${plural(evs.length, 'event')}`));
 }
 
 function openSettings() {
   const P = S.prefs;
   const countries = Object.entries(COUNTRIES).map(([k, n]) => `<option value="${k}" ${P.country === k ? 'selected' : ''}>${n}</option>`).join('');
-  const zones = ['A', 'B', 'C', ''].map(z => `<label><input type="radio" name="zone" value="${z}" ${P.zone === z ? 'checked' : ''}>${z ? 'Zone ' + z : 'Aucune'}</label>`).join('');
-  const labels = COLORS.map(c => `<label class="grow lab-row" style="--ev:var(--c-${c.id})"><i></i><input type="text" data-c="${c.id}" value="${esc(P.labels && P.labels[c.id] || '')}" placeholder="${esc(c.label)}" maxlength="24" aria-label="Nom de la catégorie ${esc(c.label)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></label>`).join('');
+  const zones = ['A', 'B', 'C', ''].map(z => `<label><input type="radio" name="zone" value="${z}" ${P.zone === z ? 'checked' : ''}>${z ? 'Zone ' + z : tr('Aucune', 'None')}</label>`).join('');
+  const labels = COLORS.map(c => `<label class="grow lab-row" style="--ev:var(--c-${c.id})"><i></i><input type="text" data-c="${c.id}" value="${esc(P.labels && P.labels[c.id] || '')}" placeholder="${esc(c.label)}" maxlength="24" aria-label="${tr('Nom de la catégorie', 'Name of the category')} ${esc(c.label)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></label>`).join('');
   const inFrame = window.top !== window;
   const standalone = IS_APP || matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  const modes = [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([k, l]) => `<label><input type="radio" name="mode" value="${k}" ${(P.mode || 'auto') === k ? 'checked' : ''}>${l}</label>`).join('');
+  const modes = [['auto', 'Auto'], ['light', tr('Clair', 'Light')], ['dark', tr('Sombre', 'Dark')]].map(([k, l]) => `<label><input type="radio" name="mode" value="${k}" ${(P.mode || 'auto') === k ? 'checked' : ''}>${l}</label>`).join('');
   const pals = Object.entries(PALETTES).map(([k, p]) => `<label class="pal" style="--pa:${p.sw[0]};--pb:${p.sw[1]}"><input type="radio" name="palette" value="${k}" ${(P.palette || 'mesange') === k ? 'checked' : ''}><i></i><span>${p.name}</span></label>`).join('');
   const go = (act, label, val) => `<button class="grow" data-act="${act}"><span>${label}</span><span class="gval">${val}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>`;
-  const html = `<div class="sh-head lead"><h2>Réglages</h2>${closeX()}</div>
+  const html = `<div class="sh-head lead"><h2>${tr('Réglages', 'Settings')}</h2>${closeX()}</div>
   <div class="form">
-    <div class="sec"><h3>Apparence</h3><div class="group"><div class="gbox"><div class="seg seg3" role="radiogroup" aria-label="Clair ou sombre">${modes}</div><div class="pals" role="radiogroup" aria-label="Couleurs">${pals}</div></div></div></div>
+    <div class="sec"><h3>${tr('Apparence', 'Appearance')}</h3><div class="group"><div class="gbox"><div class="seg seg3" role="radiogroup" aria-label="${tr('Clair ou sombre', 'Light or dark')}">${modes}</div><div class="pals" role="radiogroup" aria-label="${tr('Couleurs', 'Colours')}">${pals}</div></div></div></div>
     ${DEV ? devSettingsHTML() : ''}
-    ${DEV ? `<div class="sec"><h3>Rappels</h3><div class="group">
-      <label class="grow" for="s-rem"><span>Me prévenir avant mes événements<small>Notification avec le chant de l'oiseau du moment</small></span><input type="checkbox" class="switch" id="s-rem" ${P.remindOn ? 'checked' : ''}></label>
-      <label class="grow"><span>Délai par défaut</span><select id="s-remdef">${REMIND_OPTS.filter(([k]) => k !== 'default' && k !== '-1').map(([k, l]) => `<option value="${k}" ${String(P.remindDefault) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      ${notifAllowed() ? '' : `<div class="gbox"><button class="btn soft" data-act="notifperm">Autoriser les notifications</button></div>`}</div></div>` : ''}
-    <div class="sec"><h3>Calendrier</h3><div class="group">
-      <label class="grow"><span>Jours fériés</span><select id="s-country">${countries}</select></label>
-      <label class="grow" for="s-alsace" id="alsaceRow" ${P.country === 'FR' ? '' : 'hidden'}><span>Alsace-Moselle<small>Ajoute le Vendredi saint et le 26 décembre</small></span><input type="checkbox" class="switch" id="s-alsace" ${P.alsace ? 'checked' : ''}></label>
-      <div class="gbox"><span>Vacances scolaires</span>
+    ${DEV ? `<div class="sec"><h3>${tr('Rappels', 'Reminders')}</h3><div class="group">
+      <label class="grow" for="s-rem"><span>${tr('Me prévenir avant mes événements', 'Notify me before my events')}<small>${tr('Notification avec le chant de l\'oiseau du moment', 'Notification with the current bird\'s song')}</small></span><input type="checkbox" class="switch" id="s-rem" ${P.remindOn ? 'checked' : ''}></label>
+      <label class="grow"><span>${tr('Délai par défaut', 'Default notice')}</span><select id="s-remdef">${REMIND_OPTS.filter(([k]) => k !== 'default' && k !== '-1').map(([k, l]) => `<option value="${k}" ${String(P.remindDefault) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      ${notifAllowed() ? '' : `<div class="gbox"><button class="btn soft" data-act="notifperm">${tr('Autoriser les notifications', 'Allow notifications')}</button></div>`}</div></div>` : ''}
+    <div class="sec"><h3>${tr('Calendrier', 'Calendar')}</h3><div class="group">
+      <label class="grow"><span>${tr('Jours fériés', 'Public holidays')}</span><select id="s-country">${countries}</select></label>
+      <label class="grow" for="s-alsace" id="alsaceRow" ${P.country === 'FR' ? '' : 'hidden'}><span>Alsace-Moselle<small>${tr('Ajoute le Vendredi saint et le 26 décembre', 'Adds Good Friday and 26 December')}</small></span><input type="checkbox" class="switch" id="s-alsace" ${P.alsace ? 'checked' : ''}></label>
+      <div class="gbox"><span>${tr('Vacances scolaires', 'School holidays')}</span>
         <div id="zoneBox" ${P.country === 'FR' ? '' : 'hidden'}><div class="seg" role="radiogroup" aria-label="Zone">${zones}</div><p class="hint" id="zoneHint" style="margin-top:8px"></p></div>
-        <p class="hint" id="zoneOther" ${P.country === 'FR' ? 'hidden' : ''}>Le calendrier des vacances scolaires est intégré pour la France métropolitaine (zones A, B et C). Ailleurs, ajoutez vos vacances comme événements « Toute la journée » sur plusieurs jours.</p></div>
+        <p class="hint" id="zoneOther" ${P.country === 'FR' ? 'hidden' : ''}>${tr('Le calendrier des vacances scolaires est intégré pour la France métropolitaine (zones A, B et C). Ailleurs, ajoutez vos vacances comme événements « Toute la journée » sur plusieurs jours.', 'School holidays are built in for mainland France (zones A, B and C). Elsewhere, add yours as “All day” events over several days.')}</p></div>
     </div></div>
-    <div class="sec"><h3>Catégories</h3><div class="group">${labels}</div><p class="hint">Touchez un nom pour le changer : il s'affiche quand vous choisissez la couleur d'un événement.</p></div>
-    <div class="sec"><h3>Données</h3><div class="group">
-      <div class="gbox"><p class="hint">${S.mode === 'cloud' ? 'Vos événements sont enregistrés dans votre compte : vous les retrouvez en rouvrant cet agenda, sur tous vos appareils. Personne d’autre ne peut les lire.' : (IS_APP ? 'Vos événements sont enregistrés sur ce téléphone, dans l\u2019appli.' : 'Vos événements sont enregistrés dans ce navigateur, sur cet appareil.')}</p></div>
-      ${go('bkexport', 'Exporter une sauvegarde<small>Événements, carnet, herbier et réglages</small>', '')}
-      ${go('bkimport', 'Importer une sauvegarde', '')}
-      ${S.events.size === 0 ? `<label class="grow" for="s-ex"><span>Afficher les exemples<small>Visibles tant que l'agenda est vide</small></span><input type="checkbox" class="switch" id="s-ex" ${P.hideExamples ? '' : 'checked'}></label>` : ''}
+    <div class="sec"><h3>${tr('Catégories', 'Categories')}</h3><div class="group">${labels}</div><p class="hint">${tr('Touchez un nom pour le changer : il s\'affiche quand vous choisissez la couleur d\'un événement.', 'Tap a name to change it: it shows when you choose the colour of an event.')}</p></div>
+    <div class="sec"><h3>${tr('Données', 'Data')}</h3><div class="group">
+      <div class="gbox"><p class="hint">${S.mode === 'cloud' ? tr('Vos événements sont enregistrés dans votre compte : vous les retrouvez en rouvrant cet agenda, sur tous vos appareils. Personne d’autre ne peut les lire.', 'Your events are saved in your account: you find them again when you reopen this calendar, on all your devices. Nobody else can read them.') : (IS_APP ? tr('Vos événements sont enregistrés sur ce téléphone, dans l\u2019appli.', 'Your events are saved on this phone, in the app.') : tr('Vos événements sont enregistrés dans ce navigateur, sur cet appareil.', 'Your events are saved in this browser, on this device.'))}</p></div>
+      ${go('bkexport', tr('Exporter une sauvegarde<small>Événements, carnet, herbier et réglages</small>', 'Export a backup<small>Events, notebook, herbarium and settings</small>'), '')}
+      ${go('bkimport', tr('Importer une sauvegarde', 'Import a backup'), '')}
+      ${S.events.size === 0 ? `<label class="grow" for="s-ex"><span>${tr('Afficher les exemples', 'Show the examples')}<small>${tr('Visibles tant que l\'agenda est vide', 'Shown while the calendar is empty')}</small></span><input type="checkbox" class="switch" id="s-ex" ${P.hideExamples ? '' : 'checked'}></label>` : ''}
     </div></div>
-    <div class="sec"><h3>À propos</h3><div class="group"><div class="gbox">
-      <details class="credits"><summary>Crédits des chants</summary><p class="hint">Enregistrements libres de Wikimedia Commons, Internet Archive et xeno-canto, raccourcis et normalisés.</p><ul>${BIRDS.filter(b => SOUNDS[b.id]).map(b => `<li><b>${esc(b.name)}</b> · <a href="${esc(SOUNDS[b.id].u)}" target="_blank" rel="noopener">${esc(SOUNDS[b.id].a)}</a> · ${esc(SOUNDS[b.id].l)}</li>`).join('')}</ul></details>
-      ${installEvt ? `<button class="btn primary" id="s-install">Installer l'appli sur cet appareil</button>` : (!inFrame && !standalone ? `<p class="hint">Pour l'installer : sur Android, menu ⋮ puis « Installer l'application » ; sur iPhone, bouton Partager puis « Sur l'écran d'accueil ».</p>` : '')}
+    <div class="sec"><h3>${tr('À propos', 'About')}</h3><div class="group"><div class="gbox">
+      <details class="credits"><summary>${tr('Crédits des chants', 'Song credits')}</summary><p class="hint">${tr('Enregistrements libres de Wikimedia Commons, Internet Archive et xeno-canto, raccourcis et normalisés.', 'Free recordings from Wikimedia Commons, the Internet Archive and xeno-canto, shortened and levelled.')}</p><ul>${BIRDS.filter(b => SOUNDS[b.id]).map(b => `<li><b>${esc(b.name)}</b> · <a href="${esc(SOUNDS[b.id].u)}" target="_blank" rel="noopener">${esc(SOUNDS[b.id].a)}</a> · ${esc(SOUNDS[b.id].l)}</li>`).join('')}</ul></details>
+      ${installEvt ? `<button class="btn primary" id="s-install">${tr('Installer l\'appli sur cet appareil', 'Install the app on this device')}</button>` : (!inFrame && !standalone ? `<p class="hint">${tr('Pour l\'installer : sur Android, menu ⋮ puis « Installer l\'application » ; sur iPhone, bouton Partager puis « Sur l\'écran d\'accueil ».', 'To install it: on Android, menu ⋮ then “Install app”; on iPhone, Share button then “Add to Home Screen”.')}</p>` : '')}
     </div></div></div>
   </div>`;
   openSheet(html, sh => {
     const g = id => sh.querySelector('#' + id);
-    const zoneHint = () => { g('zoneHint').textContent = S.prefs.zone ? 'Académies : ' + ZONES[S.prefs.zone] + '.' : 'Les vacances scolaires ne sont pas affichées.'; };
+    const zoneHint = () => { g('zoneHint').textContent = S.prefs.zone ? tr('Académies : ', 'Education authorities: ') + ZONES[S.prefs.zone] + '.' : tr('Les vacances scolaires ne sont pas affichées.', 'School holidays are not shown.'); };
     zoneHint();
     const changed = () => { resetCaches(); savePrefs(); render(); };
     g('s-country').addEventListener('change', e => {
@@ -5103,13 +5185,13 @@ function openBird(b) {
   const got = S.prefs.carnet && S.prefs.carnet[b.id], n = Object.keys(S.prefs.carnet || {}).length;
   const isVisitor = visitorNow().id === b.id;
   const action = got
-    ? `<span class="seen">Dans votre carnet depuis le ${esc(fmt(parseKey(got), { day: 'numeric', month: 'long', year: 'numeric' }))}</span>`
-    : isVisitor ? `<button class="btn primary wide" data-act="collect" data-b="${b.id}">Ajouter au carnet</button>` : '';
-  const song = SOUNDS[b.id] ? `<button class="btn soft" data-act="sing" data-b="${b.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3.5L13 18V6L7.5 10z"/><path class="wave" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/></svg><span class="lbl">Écouter son chant</span></button>` : '';
-  const html = `<div class="sh-head">${backBtn('carnet', 'Carnet')}<h2>${isVisitor ? (b.night ? 'Visiteur de la nuit' : 'Visiteur du jour') : ''}</h2>${closeX()}</div>
+    ? `<span class="seen">${tr('Dans votre carnet depuis le', 'In your notebook since')} ${esc(fmt(parseKey(got), { day: 'numeric', month: 'long', year: 'numeric' }))}</span>`
+    : isVisitor ? `<button class="btn primary wide" data-act="collect" data-b="${b.id}">${tr('Ajouter au carnet', 'Add to notebook')}</button>` : '';
+  const song = SOUNDS[b.id] ? `<button class="btn soft" data-act="sing" data-b="${b.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3.5L13 18V6L7.5 10z"/><path class="wave" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/></svg><span class="lbl">${tr('Écouter son chant', 'Listen to its song')}</span></button>` : '';
+  const html = `<div class="sh-head">${backBtn('carnet', tr('Carnet', 'Notebook'))}<h2>${isVisitor ? (b.night ? tr('Visiteur de la nuit', "Tonight's visitor") : tr('Visiteur du jour', "Today's visitor")) : ''}</h2>${closeX()}</div>
   <div class="bcard">
     <div class="stage${b.night ? ' night' : ''}" data-season="${shownSeason()}">${sceneHTML(b.night)}${twigHTML()}
-      <button class="art" data-act="birdtap" data-b="${b.id}" aria-label="Toucher l'oiseau"><span class="wig">${birdSVG(b)}</span></button><span class="bubble" id="bubble" aria-live="polite"></span></div>
+      <button class="art" data-act="birdtap" data-b="${b.id}" aria-label="${tr('Toucher l\'oiseau', 'Tap the bird')}"><span class="wig">${birdSVG(b)}</span></button><span class="bubble" id="bubble" aria-live="polite"></span></div>
     <h3 class="bname">${esc(b.name)}</h3>
     <p class="latin">${esc(b.latin)}</p>
     <div class="chips"><span class="rar r${b.r}">${RARITY[b.r]}</span><span class="rar hab hab-${habitatOf(b)}">${HABITATS[habitatOf(b)]}</span></div>
@@ -5130,7 +5212,7 @@ function showBubble(b) {
   do { t = L[Math.floor(Math.random() * L.length)]; } while (L.length > 1 && t === lastCheer);
   lastCheer = t; el.classList.remove('show'); void el.offsetWidth; el.textContent = t.replace(/ ([!?:;»])/g, '\u00A0$1'); el.classList.add('show');
 }
-const closeX = (label = 'Fermer') => `<button type="button" class="x-btn" data-act="close" aria-label="${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+const closeX = (label = tr('Fermer', 'Close')) => `<button type="button" class="x-btn" data-act="close" aria-label="${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
 const backBtn = (act, label) => `<button class="btn ghost back" data-act="${act}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>${label}</button>`;
 // décor de la fiche : collines de la saison, et la même branche (feuilles et fruits du jour) que dans l'en-tête
 function sceneHTML(night) {
@@ -5142,7 +5224,7 @@ function twigHTML() {
   return `<svg class="twig" viewBox="0 0 400 30" aria-hidden="true">${part('.wood')}${branchLeaves(shownTree(), shownSeason())}${part('.s-snow')}</svg>`;
 }
 function carnetTabs(tab) {
-  return `<div class="ltabs" role="group" aria-label="Carnet"><button data-act="carnet" aria-pressed="${tab === 'birds'}">Oiseaux</button><button data-act="herbier" aria-pressed="${tab === 'leaves'}">Herbier</button></div>`;
+  return `<div class="ltabs" role="group" aria-label="${tr('Carnet', 'Notebook')}"><button data-act="carnet" aria-pressed="${tab === 'birds'}">${tr('Oiseaux', 'Birds')}</button><button data-act="herbier" aria-pressed="${tab === 'leaves'}">${tr('Herbier', 'Herbarium')}</button></div>`;
 }
 function openCarnet() {
   const C = S.prefs.carnet || {}, n = Object.keys(C).length;
@@ -5150,11 +5232,11 @@ function openCarnet() {
   const got = BIRDS.filter(b => C[b.id]).sort((a, b) => String(C[b.id]).localeCompare(String(C[a.id])));
   const cards = got.map(b => `<button class="cb" data-act="birdcard" data-b="${b.id}">${birdSVG(b)}<span>${esc(b.name)}</span><small>${rarLabel(b)}</small></button>`).join('')
     + BIRDS.filter(b => !C[b.id]).map(b => `<div class="cb locked">${birdSVG(b, true)}<span>???</span><small>${rarLabel(b)}</small></div>`).join('');
-  const msg = n === BIRDS.length ? 'Bravo, votre carnet est complet !' : "Chaque jour, un nouvel oiseau se pose sur la branche, en haut de l'écran. Touchez-le pour l'ajouter. Certains sont rares, et les rapaces nocturnes ne viennent qu'après 21 h.";
-  openSheet(`<div class="sh-head lead"><h2>Carnet</h2>${closeX()}</div>
+  const msg = n === BIRDS.length ? tr('Bravo, votre carnet est complet !', 'Well done, your notebook is complete!') : tr("Chaque jour, un nouvel oiseau se pose sur la branche, en haut de l'écran. Touchez-le pour l'ajouter. Certains sont rares, et les rapaces nocturnes ne viennent qu'après 21 h.", `Every day, a new bird lands on the branch at the top of the screen. Tap it to add it. Some are rare, and owls only come after ${H12 ? '9 pm' : '21:00'}.`);
+  openSheet(`<div class="sh-head lead"><h2>${tr('Carnet', 'Notebook')}</h2>${closeX()}</div>
     ${carnetTabs('birds')}
-    <div class="prog"><span class="cnt"><b>${n}</b>oiseau${n > 1 ? 'x' : ''} sur ${BIRDS.length}</span><span class="bar" role="img" aria-label="${n} oiseaux sur ${BIRDS.length}"><i style="width:${(n / BIRDS.length * 100).toFixed(1)}%"></i></span></div>
-    <div class="carnet-actions"><button class="btn primary" data-act="obs">J'ai vu un oiseau</button><button class="btn soft" data-act="quiz" data-k="song">Quiz : qui chante ?</button><button class="btn soft" data-act="quiz" data-k="look">Quiz : qui est-ce ?</button></div>
+    <div class="prog"><span class="cnt"><b>${n}</b>${tr(`oiseau${n > 1 ? 'x' : ''} sur`, `bird${n === 1 ? '' : 's'} out of`)} ${BIRDS.length}</span><span class="bar" role="img" aria-label="${n} ${tr('oiseaux sur', 'birds out of')} ${BIRDS.length}"><i style="width:${(n / BIRDS.length * 100).toFixed(1)}%"></i></span></div>
+    <div class="carnet-actions"><button class="btn primary" data-act="obs">${tr('J\'ai vu un oiseau', 'I saw a bird')}</button><button class="btn soft" data-act="quiz" data-k="song">${tr('Quiz : qui chante ?', 'Quiz: who is singing?')}</button><button class="btn soft" data-act="quiz" data-k="look">${tr('Quiz : qui est-ce ?', 'Quiz: who is it?')}</button></div>
     ${obsSection()}
     <p class="hint">${msg}</p><div class="carnet">${cards}</div>`);
 }
@@ -5163,11 +5245,11 @@ function openHerbier() {
   const cards = TREES.map(t => H[t.id]
     ? `<button class="cb leafc" data-act="leafcard" data-t="${t.id}">${leafSVG(t, { season: 'summer' })}<span>${esc(t.name)}</span><small>${RARITY[t.r]}</small></button>`
     : `<div class="cb leafc locked">${leafSVG(t, { sil: true })}<span>???</span><small>${RARITY[t.r]}</small></div>`).join('');
-  const msg = n === TREES.length ? 'Bravo, votre herbier est complet !' : "Chaque jour, la branche en haut de l'écran porte les feuilles d'un arbre différent. Regardez bien leur forme, et touchez-en une pour la découvrir.";
-  openSheet(`<div class="sh-head lead"><h2>Carnet</h2>${closeX()}</div>
+  const msg = n === TREES.length ? tr('Bravo, votre herbier est complet !', 'Well done, your herbarium is complete!') : tr("Chaque jour, la branche en haut de l'écran porte les feuilles d'un arbre différent. Regardez bien leur forme, et touchez-en une pour la découvrir.", 'Every day, the branch at the top of the screen bears the leaves of a different tree. Look closely at their shape, and tap one to discover it.');
+  openSheet(`<div class="sh-head lead"><h2>${tr('Carnet', 'Notebook')}</h2>${closeX()}</div>
     ${carnetTabs('leaves')}
-    <div class="prog"><span class="cnt"><b>${n}</b>feuille${n > 1 ? 's' : ''} sur ${TREES.length}</span><span class="bar" role="img" aria-label="${n} feuilles sur ${TREES.length}"><i style="width:${(n / TREES.length * 100).toFixed(1)}%"></i></span></div>
-    <div class="carnet-actions"><button class="btn soft" data-act="quiz" data-k="leaf">Quiz : quelle feuille ?</button></div>
+    <div class="prog"><span class="cnt"><b>${n}</b>${tr(`feuille${n > 1 ? 's' : ''} sur`, n === 1 ? 'leaf out of' : 'leaves out of')} ${TREES.length}</span><span class="bar" role="img" aria-label="${n} ${tr('feuilles sur', 'leaves out of')} ${TREES.length}"><i style="width:${(n / TREES.length * 100).toFixed(1)}%"></i></span></div>
+    <div class="carnet-actions"><button class="btn soft" data-act="quiz" data-k="leaf">${tr('Quiz : quelle feuille ?', 'Quiz: which leaf?')}</button></div>
     <p class="hint">${msg}</p><div class="carnet">${cards}</div>`);
 }
 function collect(id) {
@@ -5177,7 +5259,7 @@ function collect(id) {
   const n = Object.keys(S.prefs.carnet).length;
   feathers(Object.values(b.c).filter(x => typeof x === 'string' && x.startsWith('#')).slice(0, 6), 34, $('.bcard .art'));
   sing(b);
-  toast(n === BIRDS.length ? 'Carnet complet ! Tous les oiseaux sont venus vous voir.' : `${b.name} rejoint votre carnet (${n}/${BIRDS.length})`);
+  toast(n === BIRDS.length ? tr('Carnet complet ! Tous les oiseaux sont venus vous voir.', 'Notebook complete! Every bird has come to see you.') : `${b.name} ${tr('rejoint votre carnet', 'joins your notebook')} (${n}/${BIRDS.length})`);
   openBird(b);
 }
 function seasonOf(d) {
@@ -5222,15 +5304,15 @@ function paintBranch() {
 function openLeaf(t) {
   const got = S.prefs.herbier && S.prefs.herbier[t.id], n = Object.keys(S.prefs.herbier || {}).length, season = shownSeason();
   const isToday = treeNow().id === t.id;
-  const action = got ? `<span class="seen">Dans votre herbier depuis le ${esc(fmt(parseKey(got), { day: 'numeric', month: 'long', year: 'numeric' }))}</span>`
-    : isToday ? `<button class="btn primary wide" data-act="collectleaf" data-t="${t.id}">Ajouter à l'herbier</button>` : '';
-  openSheet(`<div class="sh-head">${backBtn('herbier', 'Herbier')}<h2>${isToday ? 'Feuille du jour' : ''}</h2>${closeX()}</div>
+  const action = got ? `<span class="seen">${tr('Dans votre herbier depuis le', 'In your herbarium since')} ${esc(fmt(parseKey(got), { day: 'numeric', month: 'long', year: 'numeric' }))}</span>`
+    : isToday ? `<button class="btn primary wide" data-act="collectleaf" data-t="${t.id}">${tr('Ajouter à l\'herbier', 'Add to herbarium')}</button>` : '';
+  openSheet(`<div class="sh-head">${backBtn('herbier', tr('Herbier', 'Herbarium'))}<h2>${isToday ? tr('Feuille du jour', 'Leaf of the day') : ''}</h2>${closeX()}</div>
   <div class="bcard">
     <div class="stage leaf" data-season="${season}">${sceneHTML(false)}<div class="leafart">${leafSVG(t, { season: season === 'autumn' || (season === 'winter' && !t.ever) ? 'autumn' : 'summer' })}</div></div>
     <h3 class="bname">${esc(t.name)}</h3>
     <p class="latin">${esc(t.latin)}</p>
     <div class="chips"><span class="rar r${t.r}">${RARITY[t.r]}</span></div>
-    <p class="fact">${esc(t.fact)}${fruitNote(t, season) ? ` En ce moment, il porte ${esc(fruitNote(t, season))}.` : ''}</p>
+    <p class="fact">${esc(t.fact)}${fruitNote(t, season) ? ` ${tr('En ce moment, il porte', 'Right now you can see')} ${esc(fruitNote(t, season))}.` : ''}</p>
     <div class="bactions">${action}<div class="two">${wikiBtn(t)}</div></div>
   </div>`);
 }
@@ -5240,13 +5322,13 @@ function collectLeaf(id) {
   savePrefs();
   const n = Object.keys(S.prefs.herbier).length;
   feathers([t.summer, t.autumn, hexMix(t.autumn, '#FFFFFF', .3)], 28, $('.stage.leaf .leafart'));
-  toast(n === TREES.length ? "Herbier complet ! Vous connaissez tous les arbres de la branche." : `${t.name} rejoint votre herbier (${n}/${TREES.length})`);
+  toast(n === TREES.length ? tr('Herbier complet ! Vous connaissez tous les arbres de la branche.', 'Herbarium complete! You know every tree on the branch.') : `${t.name} ${tr('rejoint votre herbier', 'joins your herbarium')} (${n}/${TREES.length})`);
   openLeaf(t);
 }
 function paintVisitor(force) {
   paintSeason();
   const v = shownBird(), got = S.prefs.carnet && S.prefs.carnet[v.id], el = $('#visitor'), prev = el.dataset.b;
-  el.setAttribute('aria-label', `${v.night ? 'Visiteur de la nuit' : 'Visiteur du jour'} : ${v.name}${got ? '' : ' (nouveau)'}`);
+  el.setAttribute('aria-label', `${v.night ? tr('Visiteur de la nuit :', "Tonight's visitor:") : tr('Visiteur du jour :', "Today's visitor:")} ${v.name}${got ? '' : tr(' (nouveau)', ' (new)')}`);
   el.dataset.b = v.id;
   if (window.__pvWidget) window.__pvWidget();
   // même oiseau : il n'est pas redessiné (il perdrait son mouvement en cours toutes les minutes)
@@ -5359,27 +5441,29 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) life
 /* ================= observations ================= */
 const yearObs = (y = today().getFullYear()) => [...S.events.values()].filter(e => e.obs && +e.date.slice(0, 4) === y);
 const obsColor = e => { const b = e.obs && e.obs.bird && birdById(e.obs.bird); return b ? (b.c.wing && b.c.wing !== '#1E1E1E' && b.c.wing !== '#151515' ? b.c.wing : b.c.back) : '#7DAA5E'; };
-const speciesYear = () => new Set(yearObs().map(e => e.obs.name)).size;
+// une observation garde l'identifiant de l'oiseau : le nom suit la langue du téléphone
+const obsName = e => { const b = e.obs.bird && birdById(e.obs.bird); return b ? b.name : e.obs.name; };
+const speciesYear = () => new Set(yearObs().map(obsName)).size;
 function obsSection() {
   const all = [...S.events.values()].filter(e => e.obs).sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start));
   if (!all.length) return '';
   const n = speciesYear(), rest = all.length - 4;
-  const row = e => `<button class="item" data-act="ev" data-id="${esc(e.id)}">${featherSVG(obsColor(e), 'obs-f')}<span class="it-time"><span>${parseKey(e.date).getDate()} ${esc(fmt(parseKey(e.date), { month: 'short' }))}</span><small>${esc(e.start)}</small></span><span class="it-main"><b>${esc(e.obs.name)}</b><small>${esc(e.obs.place || 'Lieu non précisé')}</small></span></button>`;
-  return `<section class="obs-box"><div class="obs-stat"><b>${n}</b><span class="hint">espèce${n > 1 ? 's' : ''} observée${n > 1 ? 's' : ''} en ${today().getFullYear()} · ${all.length} observation${all.length > 1 ? 's' : ''}</span></div>
+  const row = e => `<button class="item" data-act="ev" data-id="${esc(e.id)}">${featherSVG(obsColor(e), 'obs-f')}<span class="it-time"><span>${parseKey(e.date).getDate()} ${esc(fmt(parseKey(e.date), { month: 'short' }))}</span><small>${esc(clockOf(e.start))}</small></span><span class="it-main"><b>${esc(obsName(e))}</b><small>${esc(e.obs.place || tr('Lieu non précisé', 'Place not given'))}</small></span></button>`;
+  return `<section class="obs-box"><div class="obs-stat"><b>${n}</b><span class="hint">${tr(`espèce${n > 1 ? 's' : ''} observée${n > 1 ? 's' : ''} en`, 'species seen in')} ${today().getFullYear()} · ${tr(`${all.length} observation${all.length > 1 ? 's' : ''}`, plural(all.length, 'sighting'))}</span></div>
     <div class="obs-list">${all.slice(0, 4).map(row).join('')}</div>
-    ${rest > 0 ? `<details class="obs-more"><summary>${rest > 1 ? `Voir les ${rest} observations précédentes` : "Voir l'observation précédente"}</summary><div class="obs-list">${all.slice(4, 104).map(row).join('')}</div></details>` : ''}</section>`;
+    ${rest > 0 ? `<details class="obs-more"><summary>${rest > 1 ? tr(`Voir les ${rest} observations précédentes`, `See the ${rest} earlier sightings`) : tr("Voir l'observation précédente", 'See the earlier sighting')}</summary><div class="obs-list">${all.slice(4, 104).map(row).join('')}</div></details>` : ''}</section>`;
 }
 function openObs() {
   const n = new Date(), m = Math.floor((n.getHours() * 60 + n.getMinutes()) / 5) * 5;
-  const opts = [...BIRDS].sort((a, b) => a.name.localeCompare(b.name, 'fr')).map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
+  const opts = [...BIRDS].sort((a, b) => a.name.localeCompare(b.name, LOC)).map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
   openSheet(`<form class="form" id="obsForm" novalidate>
-    <div class="sh-head frm">${closeX('Annuler')}<h2>J'ai vu un oiseau</h2><button type="submit" class="btn primary">Noter</button></div>
-    <label class="field">Espèce<select id="o-bird"><option value="">Choisir…</option>${opts}<option value="other">Autre espèce…</option></select></label>
-    <label class="field" id="o-otherWrap" hidden>Nom de l'espèce<input type="text" id="o-other" placeholder="Ex. : Héron cendré" maxlength="60"></label>
-    <p class="err-msg" id="o-err" hidden>Choisissez une espèce.</p>
-    <div class="row2"><label class="field">Date<input type="date" id="o-date" value="${key(today())}"></label><label class="field">Heure<input type="time" id="o-time" value="${hhmm(m)}" step="300"></label></div>
-    <label class="field">Lieu<input type="text" id="o-place" placeholder="Jardin, forêt de…, bord du lac…" maxlength="80"></label>
-    <label class="field">Notes<textarea id="o-notes" placeholder="Combien ? Que faisait-il ?"></textarea></label>
+    <div class="sh-head frm">${closeX(tr('Annuler', 'Cancel'))}<h2>${tr('J\'ai vu un oiseau', 'I saw a bird')}</h2><button type="submit" class="btn primary">${tr('Noter', 'Save')}</button></div>
+    <label class="field">${tr('Espèce', 'Species')}<select id="o-bird"><option value="">${tr('Choisir…', 'Choose…')}</option>${opts}<option value="other">${tr('Autre espèce…', 'Another species…')}</option></select></label>
+    <label class="field" id="o-otherWrap" hidden>${tr("Nom de l'espèce", 'Name of the species')}<input type="text" id="o-other" placeholder="${tr('Ex. : Héron cendré', 'E.g. Grey heron')}" maxlength="60"></label>
+    <p class="err-msg" id="o-err" hidden>${tr('Choisissez une espèce.', 'Choose a species.')}</p>
+    <div class="row2"><label class="field">Date<input type="date" id="o-date" value="${key(today())}"></label><label class="field">${tr('Heure', 'Time')}<input type="time" id="o-time" value="${hhmm(m)}" step="300"></label></div>
+    <label class="field">${tr('Lieu', 'Place')}<input type="text" id="o-place" placeholder="${tr('Jardin, forêt de…, bord du lac…', 'Garden, woods, lakeside…')}" maxlength="80"></label>
+    <label class="field">Notes<textarea id="o-notes" placeholder="${tr('Combien ? Que faisait-il ?', 'How many? What was it doing?')}"></textarea></label>
   </form>`, sh => {
     const g = id => sh.querySelector('#' + id);
     g('o-bird').addEventListener('change', e => { g('o-otherWrap').hidden = e.target.value !== 'other'; g('o-err').hidden = true; if (e.target.value === 'other') g('o-other').focus(); });
@@ -5389,33 +5473,36 @@ function openObs() {
       if (!name) { g('o-err').hidden = false; return; }
       const before = speciesYear(), date = g('o-date').value || key(today()), start = g('o-time').value || '12:00';
       const place = g('o-place').value.trim(), notes = g('o-notes').value.trim();
-      putEvent({ id: newId(), title: `Vu : ${name}`, date, endDate: date, allDay: false, start, end: hhmm(Math.min(1439, toMin(start) + 15)), color: 'sittelle', repeat: 'none', until: '',
+      putEvent({ id: newId(), title: tr('Vu : ', 'Seen: ') + name, date, endDate: date, allDay: false, start, end: hhmm(Math.min(1439, toMin(start) + 15)), color: 'sittelle', repeat: 'none', until: '',
         notes: [place, notes].filter(Boolean).join(' · '), remind: '-1', obs: { bird: b ? b.id : null, name, place }, updated: Date.now() });
       closeSheet();
       const after = speciesYear();
       if (after > before && +date.slice(0, 4) === today().getFullYear()) {
         feathers(b ? Object.values(b.c).filter(x => typeof x === 'string' && x.startsWith('#')).slice(0, 6) : ['#7DAA5E', '#3C7FC4', '#F5D33C'], 30);
-        toast(`Nouvelle espèce de l'année : ${name} (${after})`);
-      } else toast('Observation notée');
+        toast(`${tr("Nouvelle espèce de l'année :", 'New species this year:')} ${name} (${after})`);
+      } else toast(tr('Observation notée', 'Sighting saved'));
     });
   });
 }
 
 /* ================= quiz : « Qui chante ? », « Qui est-ce ? », « Quelle feuille ? » ================= */
 const QUIZ = {
-  song: { title: 'Qui chante ?', best: 'quizBest', ask: 'Écoute bien, puis touche le bon oiseau.', pool: () => BIRDS.filter(b => SOUNDS[b.id]) },
-  look: { title: 'Qui est-ce ?', best: 'lookBest', ask: 'Quel est cet oiseau ?', pool: () => BIRDS },
-  leaf: { title: 'Quelle feuille ?', best: 'leafBest', ask: 'De quel arbre vient cette feuille ?', pool: () => TREES },
+  song: { title: tr('Qui chante ?', 'Who is singing?'), best: 'quizBest', ask: tr('Écoute bien, puis touche le bon oiseau.', 'Listen closely, then tap the right bird.'), pool: () => BIRDS.filter(b => SOUNDS[b.id]) },
+  look: { title: tr('Qui est-ce ?', 'Who is it?'), best: 'lookBest', ask: tr('Quel est cet oiseau ?', 'What is this bird?'), pool: () => BIRDS },
+  leaf: { title: tr('Quelle feuille ?', 'Which leaf?'), best: 'leafBest', ask: tr('De quel arbre vient cette feuille ?', 'Which tree does this leaf come from?'), pool: () => TREES },
 };
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 // « le pinson », « la mésange », « l'effraie » ; les arbres de la liste sont tous masculins sauf l'aubépine (élidée)
 function theName(x) {
+  if (EN) return 'the ' + lowName(x);
   const n = x.name.charAt(0).toLowerCase() + x.name.slice(1);
   if (/^([AEÉIOUYŒ]|Hirondelle|Hypolaïs)/.test(x.name)) return "l'" + n;
   if (!BIRDS.includes(x)) return 'le ' + n;
   if (/^Perdrix/.test(x.name)) return 'la ' + n;
   return (x.name.split(' ')[0].endsWith('e') && !/^(Pic|Merle|Moineau|Rougequeue|Troglodyte|Rouge-gorge|Petit-duc|Grand-duc|Hibou|Loriot|Martin|Pinson|Verdier|Roitelet|Geai|Bouvreuil|Accenteur|Chardonneret|Cygne|Grèbe|Faisan|Phragmite|Gypaète|Vautour|Tichodrome|Circaète|Busard|Balbuzard|Coucou|Héron|Corbeau|Choucas|Bihoreau|Blongios|Torcol|Gobemouche|Pouillot|Bruant|Pipit|Tarier|Traquet|Pigeon|Grand|Milan|Bécasseau|Chevalier|Courlis|Pluvier|Hypolaïs|Goéland|Macareux|Flamant|Cincle|Jaseur|Tarin|Serin|Engoulevent|Rollier|Guêpier|Petit|Grimpereau|Gros-bec|Bec-croisé|Rossignol|Martinet|Canard|Colvert|Cormoran|Vanneau|Œdicnème|Elanion|Élanion|Autour|Aigle|Hobereau|Faucon)/.test(x.name) ? 'la ' : 'le ') + n;
 }
+// « common kingfisher », mais « European robin » : les noms propres gardent leur majuscule
+const lowName = x => EN && /^(?:Eurasian|European|Western Bonelli|Atlantic|Bohemian|Judas|London|Norway|Scots|Indian)/.test(x.name) ? x.name : x.name.charAt(0).toLowerCase() + x.name.slice(1);
 let Q = null;
 function openQuiz(kind = 'song') {
   if (!QUIZ[kind]) kind = 'song';
@@ -5430,15 +5517,15 @@ function quizStep() {
   if (!q) return quizEnd();
   Q.picked = null;
   const K = QUIZ[Q.kind], song = Q.kind === 'song';
-  const ask = song ? `<button class="quiz-play" data-act="quizplay" aria-label="Réécouter le chant"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></button>`
-    : `<div class="quiz-art ${Q.kind === 'leaf' ? 'leaf' : ''}" role="img" aria-label="${Q.kind === 'leaf' ? 'Une feuille' : 'Un oiseau'}">${Q.kind === 'leaf' ? leafSVG(q.ans, { season: 'summer' }) : birdSVG(q.ans)}</div>`;
+  const ask = song ? `<button class="quiz-play" data-act="quizplay" aria-label="${tr('Réécouter le chant', 'Hear the song again')}"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></button>`
+    : `<div class="quiz-art ${Q.kind === 'leaf' ? 'leaf' : ''}" role="img" aria-label="${Q.kind === 'leaf' ? tr('Une feuille', 'A leaf') : tr('Un oiseau', 'A bird')}">${Q.kind === 'leaf' ? leafSVG(q.ans, { season: 'summer' }) : birdSVG(q.ans)}</div>`;
   const opts = song ? `<div class="quiz-opts">${q.opts.map(b => `<button class="qopt" data-act="quizpick" data-b="${b.id}">${birdSVG(b)}<span>${esc(b.name)}</span></button>`).join('')}</div>`
     : `<div class="quiz-opts txt">${q.opts.map(x => `<button class="qopt" data-act="quizpick" data-b="${x.id}"><span>${esc(x.name)}</span></button>`).join('')}</div>`;
-  openSheet(`<div class="sh-head"><span class="qdots" role="img" aria-label="Question ${Q.i + 1} sur ${Q.list.length}">${Q.list.map((_, i) => `<i${i <= Q.i ? ' class="on"' : ''}></i>`).join('')}</span><h2>${K.title}</h2>${closeX()}</div>
+  openSheet(`<div class="sh-head"><span class="qdots" role="img" aria-label="Question ${Q.i + 1} ${tr('sur', 'of')} ${Q.list.length}">${Q.list.map((_, i) => `<i${i <= Q.i ? ' class="on"' : ''}></i>`).join('')}</span><h2>${K.title}</h2>${closeX()}</div>
     <p class="quiz-ask">${K.ask}</p>
     <div class="quiz-stage">${ask}</div>${opts}
     <p class="quiz-msg" id="quizMsg" aria-live="polite"></p>
-    <div class="sheet-foot"><button class="btn primary wide" data-act="quiznext" id="quizNext" style="visibility:hidden">${Q.i + 1 < Q.list.length ? 'Question suivante' : 'Voir mon score'}</button></div>`,
+    <div class="sheet-foot"><button class="btn primary wide" data-act="quiznext" id="quizNext" style="visibility:hidden">${Q.i + 1 < Q.list.length ? tr('Question suivante', 'Next question') : tr('Voir mon score', 'See my score')}</button></div>`,
     song ? () => setTimeout(quizPlay, 300) : null);
 }
 function quizPlay() {
@@ -5455,7 +5542,7 @@ function quizPick(id) {
     if (el.dataset.b === q.ans.id) { el.classList.add('good'); el.insertAdjacentHTML('beforeend', mark('M3.5 8.5l3 3 6-7')); }
     else if (el.dataset.b === id) { el.classList.add('bad'); el.insertAdjacentHTML('beforeend', mark('M4.5 4.5l7 7M11.5 4.5l-7 7')); }
   });
-  $('#quizMsg').textContent = ok ? `Bravo ! C'est bien ${theName(q.ans)}.` : `Raté… c'était ${theName(q.ans)}.`;
+  $('#quizMsg').textContent = ok ? `${tr("Bravo ! C'est bien", "Well done! It's")} ${theName(q.ans)}.` : `${tr("Raté… c'était", 'Not quite… it was')} ${theName(q.ans)}.`;
   if (Q.kind === 'look' && SOUNDS[q.ans.id]) sing(q.ans);
   const nx = $('#quizNext'); nx.style.visibility = ''; nx.focus({ preventScroll: true }); nx.scrollIntoView({ block: 'nearest' });
 }
@@ -5469,30 +5556,30 @@ function quizEnd() {
     const missing = (leaf ? TREES : BIRDS).filter(x => !have[x.id]).sort((a, b) => b.r - a.r);
     if (missing.length) { gift = missing[Math.floor(Math.random() * Math.min(3, missing.length))]; S.prefs.quizGift = key(today()); }
   }
-  const msg = sc === 5 ? { song: "Sans faute ! Tu as l'oreille d'un ornithologue.", look: "Sans faute ! Tu as l'œil d'un ornithologue.", leaf: 'Sans faute ! Une vraie botaniste… ou un vrai botaniste !' }[Q.kind]
-    : sc >= 3 ? 'Joli score, tu progresses.' : sc >= 1 ? (leaf ? 'Pas mal ! Certaines feuilles se ressemblent beaucoup.' : Q.kind === 'song' ? 'Pas mal ! Les chants se ressemblent parfois beaucoup.' : 'Pas mal ! Certains oiseaux se ressemblent beaucoup.') : 'La nature te réservait des surprises. On rejoue ?';
+  const msg = sc === 5 ? { song: tr("Sans faute ! Tu as l'oreille d'un ornithologue.", "Full marks! You have an ornithologist's ear."), look: tr("Sans faute ! Tu as l'œil d'un ornithologue.", "Full marks! You have an ornithologist's eye."), leaf: tr('Sans faute ! Une vraie botaniste… ou un vrai botaniste !', 'Full marks! You are a true botanist!') }[Q.kind]
+    : sc >= 3 ? tr('Joli score, tu progresses.', 'Nice score, you are getting better.') : sc >= 1 ? (leaf ? tr('Pas mal ! Certaines feuilles se ressemblent beaucoup.', 'Not bad! Some leaves look very much alike.') : Q.kind === 'song' ? tr('Pas mal ! Les chants se ressemblent parfois beaucoup.', 'Not bad! Some songs sound very much alike.') : tr('Pas mal ! Certains oiseaux se ressemblent beaucoup.', 'Not bad! Some birds look very much alike.')) : tr('La nature te réservait des surprises. On rejoue ?', 'Nature had some surprises for you. Play again?');
   openSheet(`<div class="sh-head lead"><h2>${K.title}</h2>${closeX()}</div>
-    <div class="quiz-feathers" role="img" aria-label="${sc} sur ${Q.list.length}">${Q.list.map((_, i) => featherSVG(i < sc ? (leaf ? ['#5E9A3A', '#8CB04A', '#C8A43A', '#D9772E', '#A8452A'] : ['#3C7FC4', '#F2C522', '#E0702E', '#7C9A3A', '#B03A6B'])[i] : 'var(--line)', 'qf' + (i < sc ? ' on' : ''))).join('')}</div>
+    <div class="quiz-feathers" role="img" aria-label="${sc} ${tr('sur', 'out of')} ${Q.list.length}">${Q.list.map((_, i) => featherSVG(i < sc ? (leaf ? ['#5E9A3A', '#8CB04A', '#C8A43A', '#D9772E', '#A8452A'] : ['#3C7FC4', '#F2C522', '#E0702E', '#7C9A3A', '#B03A6B'])[i] : 'var(--line)', 'qf' + (i < sc ? ' on' : ''))).join('')}</div>
     <p class="quiz-score">${sc} / ${Q.list.length}</p><p class="quiz-msg">${msg}</p>
-    ${gift ? `<p class="note" style="text-align:center">${leaf ? `Pour te féliciter, une feuille ${/^[AEÉIOUY]/.test(gift.name) ? "d'" : 'de '}${esc(gift.name.charAt(0).toLowerCase() + gift.name.slice(1))} rejoint ton herbier !` : `Pour te féliciter, ${esc(theName(gift))} vient d'arriver dans ton carnet !`}</p>` : ''}
-    <p class="hint" style="text-align:center">Record : ${best} / 5</p>
-    <div class="sheet-foot"><button class="btn primary wide" data-act="quiz" data-k="${Q.kind}">Rejouer</button></div>`);
+    ${gift ? `<p class="note" style="text-align:center">${leaf ? tr(`Pour te féliciter, une feuille ${/^[AEÉIOUY]/.test(gift.name) ? "d'" : 'de '}${esc(lowName(gift))} rejoint ton herbier !`, `As a reward, a leaf from the ${esc(lowName(gift))} joins your herbarium!`) : tr(`Pour te féliciter, ${esc(theName(gift))} vient d'arriver dans ton carnet !`, `As a reward, ${esc(theName(gift))} has just arrived in your notebook!`)}</p>` : ''}
+    <p class="hint" style="text-align:center">${tr('Record :', 'Best:')} ${best} / 5</p>
+    <div class="sheet-foot"><button class="btn primary wide" data-act="quiz" data-k="${Q.kind}">${tr('Rejouer', 'Play again')}</button></div>`);
   if (gift && leaf) setTimeout(() => { S.prefs.herbier = { ...(S.prefs.herbier || {}), [gift.id]: key(today()) }; savePrefs(); feathers(['#5E9A3A', '#8CB04A', '#C8A43A'], 30); }, 400);
   else if (gift) setTimeout(() => { S.prefs.carnet = { ...(S.prefs.carnet || {}), [gift.id]: key(today()) }; savePrefs(); paintVisitor(); feathers(Object.values(gift.c).filter(x => typeof x === 'string' && x.startsWith('#')).slice(0, 6)); sing(gift); }, 400);
   else if (sc === 5) feathers(['#F2C81E', '#3C7FC4', '#7C9A3A'], 30);
 }
 
 /* ================= rappels et widget (appli Android) ================= */
-const REMIND_OPTS = [['default', 'Par défaut'], ['-1', 'Aucun'], ['0', "À l'heure"], ['5', '5 min avant'], ['15', '15 min avant'], ['30', '30 min avant'], ['60', '1 h avant'], ['1440', 'La veille']];
-const remindLabel = m => m < 0 ? 'aucun' : (REMIND_OPTS.find(([k]) => +k === m && k !== 'default') || [0, m + ' min avant'])[1].toLowerCase();
+const REMIND_OPTS = [['default', tr('Par défaut', 'Default')], ['-1', tr('Aucun', 'None')], ['0', tr("À l'heure", 'On time')], ['5', tr('5 min avant', '5 min before')], ['15', tr('15 min avant', '15 min before')], ['30', tr('30 min avant', '30 min before')], ['60', tr('1 h avant', '1 h before')], ['1440', tr('La veille', 'The day before')]];
+const remindLabel = m => m < 0 ? tr('aucun', 'none') : (REMIND_OPTS.find(([k]) => +k === m && k !== 'default') || [0, m + tr(' min avant', ' min before')])[1].toLowerCase();
 const remindMinutes = ev => (ev.remind == null || ev.remind === 'default') ? (S.prefs.remindOn ? +S.prefs.remindDefault : -1) : +ev.remind;
 const notifAllowed = () => { try { return !DEV || !DEV.notifAllowed || DEV.notifAllowed(); } catch (e) { return true; } };
 let notifAsked = false;
 function askNotif() { if (DEV && !notifAllowed() && !notifAsked) { notifAsked = true; try { DEV.requestNotif(); } catch (e) { } } }
-window.__notifPerm = ok => { if (!ok) toast("Sans autorisation, les rappels ne pourront pas s'afficher. Vous pouvez l'activer dans les réglages d'Android."); if (!$('#sheet').hidden && $('#s-rem')) openSettings(); };
+window.__notifPerm = ok => { if (!ok) toast(tr("Sans autorisation, les rappels ne pourront pas s'afficher. Vous pouvez l'activer dans les réglages d'Android.", 'Without permission, reminders cannot be shown. You can turn it on in the Android settings.')); if (!$('#sheet').hidden && $('#s-rem')) openSettings(); };
 function remindText(o, m) {
-  const when = m === 0 ? 'Maintenant' : m < 60 ? `Dans ${m} min` : m === 60 ? 'Dans 1 h' : 'Demain';
-  const time = o.allDay ? 'toute la journée' : `${hhmm(o.s.getHours() * 60 + o.s.getMinutes())}–${hhmm(o.e.getHours() * 60 + o.e.getMinutes())}`;
+  const when = m === 0 ? tr('Maintenant', 'Now') : m < 60 ? `${tr('Dans', 'In')} ${m} min` : m === 60 ? tr('Dans 1 h', 'In 1 h') : tr('Demain', 'Tomorrow');
+  const time = o.allDay ? tr('toute la journée', 'all day') : `${clock(o.s.getHours() * 60 + o.s.getMinutes())}–${clock(o.e.getHours() * 60 + o.e.getMinutes())}`;
   return `${when} · ${time}`;
 }
 let nativeT = null, lastRem = '', lastWid = '';
@@ -5511,7 +5598,7 @@ function doNativeSync() {
     for (const o of expand(ev, from, to)) {
       if (m >= 0) {
         const base = o.allDay ? new Date(o.s.getFullYear(), o.s.getMonth(), o.s.getDate(), 9, 0) : o.s, at = base.getTime() - m * 6e4;
-        if (at > now) { const v = visitorAt(new Date(at)), b = SOUNDS[v.id] ? v : birdById('mesange-bleue'); rem.push({ id: ev.id + '@' + o.s.getTime(), at, title: ev.title, text: `${remindText(o, m)} · ${b.name} te prévient`, bird: b.id }); }
+        if (at > now) { const v = visitorAt(new Date(at)), b = SOUNDS[v.id] ? v : birdById('mesange-bleue'); rem.push({ id: ev.id + '@' + o.s.getTime(), at, title: ev.title, text: `${remindText(o, m)} · ${b.name}${tr(' te prévient', ' is letting you know')}`, bird: b.id }); }
       }
     }
   }
@@ -5532,7 +5619,7 @@ function doNativeSync() {
 let curAudio = null;
 // pendant le chant (classe .happy sur le conteneur de l'oiseau) : bec qui parle, ailes, balancement, clignements plus fréquents
 // bouton « en savoir plus » : l'article Wikipédia, trouvé par le nom latin (plus sûr que le nom français)
-const wikiBtn = x => `<a class="btn soft wiki" href="https://fr.wikipedia.org/w/index.php?search=${encodeURIComponent(x.latin)}&amp;go=Go" target="_blank" rel="noopener" title="En savoir plus sur Wikipédia" aria-label="En savoir plus sur ${esc(x.name)} (Wikipédia)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10 5 7 4.6 3.5 5v13c3.5-.4 6.5 0 8.5 1.5 2-1.5 5-1.9 8.5-1.5V5C17 4.6 14 5 12 6.5z"/><path d="M12 6.5v13"/></svg><span class="lbl">En savoir plus</span></a>`;
+const wikiBtn = x => `<a class="btn soft wiki" href="https://${tr('fr', 'en')}.wikipedia.org/w/index.php?search=${encodeURIComponent(x.latin)}&amp;go=Go" target="_blank" rel="noopener" title="${tr('En savoir plus sur Wikipédia', 'Learn more on Wikipedia')}" aria-label="${tr('En savoir plus sur', 'Learn more about')} ${esc(x.name)} (${tr('Wikipédia', 'Wikipedia')})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10 5 7 4.6 3.5 5v13c3.5-.4 6.5 0 8.5 1.5 2-1.5 5-1.9 8.5-1.5V5C17 4.6 14 5 12 6.5z"/><path d="M12 6.5v13"/></svg><span class="lbl">${tr('En savoir plus', 'Learn more')}</span></a>`;
 function happyWhileSinging(el) {
   if (!el) return;
   // chaque chant démarre à un autre endroit du répertoire de l'oiseau
@@ -5546,7 +5633,7 @@ function happyWhileSinging(el) {
 function setPlaying(id, on) {
   document.querySelectorAll(`[data-act="sing"][data-b="${id}"]`).forEach(btn => {
     btn.classList.toggle('playing', on);
-    const l = btn.querySelector('.lbl'); if (l) l.textContent = on ? 'Chant en cours…' : 'Écouter son chant';
+    const l = btn.querySelector('.lbl'); if (l) l.textContent = on ? tr('Chant en cours…', 'Singing…') : tr('Écouter son chant', 'Listen to its song');
   });
 }
 function sing(b) {
@@ -5560,7 +5647,7 @@ function sing(b) {
     const off = () => { if (curAudio === a || a.paused) setPlaying(b.id, false); };
     a.addEventListener('ended', off); a.addEventListener('pause', off); a.addEventListener('error', off);
     const p = a.play();
-    if (p && p.catch) p.catch(() => { setPlaying(b.id, false); toast("Le chant ne peut pas être lu sur cet appareil."); });
+    if (p && p.catch) p.catch(() => { setPlaying(b.id, false); toast(tr("Le chant ne peut pas être lu sur cet appareil.", 'The song cannot be played on this device.')); });
   } catch (e) { }
 }
 
@@ -5601,7 +5688,7 @@ function feathers(colors, n = 34, from) {
     if (el < LIFE) requestAnimationFrame(frame); else cv.remove();
   })(t0);
 }
-const FESTIVE = [
+const FESTIVE = tr([
   [/anniv|birthday/i, 'Joyeux anniversaire ! Les oiseaux chantent pour toi.'],
   [/entretien|embauche|recrutement|job dating/i, 'Bonne chance pour ton entretien, tu vas briller !'],
   [/mariage|pacs|fian[cç]ailles/i, 'Tous nos vœux de bonheur !'],
@@ -5610,7 +5697,16 @@ const FESTIVE = [
   [/examen|concours|partiel|\boral\b|permis/i, 'Bon courage, tu vas y arriver !'],
   [/f[eê]te|soir[ée]e|ap[ée]ro|r[ée]veillon|festival|concert|spectacle|crémaillère|cr[ée]maill[eè]re|no[eë]l|party/i, 'Que la fête soit belle !'],
   [/vacances|voyage|cong[ée]s|week-end|weekend|escapade/i, 'Bonnes vacances, profite bien !'],
-];
+], [
+  [/birthday/i, 'Happy birthday! The birds are singing for you.'],
+  [/interview|job fair/i, 'Good luck with your interview, you will shine!'],
+  [/wedding|engagement party/i, 'Every happiness to you!'],
+  [/christening|baptism|baby shower/i, 'Welcome to the little fledgling!'],
+  [/graduation|award|prize|promotion|victory/i, 'Well done, what a milestone!'],
+  [/\bexam|\btest\b(?!ing)|driving test/i, 'Good luck, you can do it!'],
+  [/party|festival|concert|\bgig\b|new year|christmas|celebration/i, 'Have a wonderful time!'],
+  [/holiday|vacation|\btrip\b|weekend|getaway/i, 'Have a great break, enjoy it!'],
+]);
 function festiveFor(title) { for (const [re, msg] of FESTIVE) if (re.test(title || '')) return msg; return null; }
 function flock() {
   if (reduced()) return;
@@ -5638,7 +5734,7 @@ function checkFestive() {
   let seen = null; try { seen = localStorage.getItem('mesange-fete'); } catch (e) { }
   if (seen === key(t)) return;
   try { localStorage.setItem('mesange-fete', key(t)); } catch (e) { }
-  setTimeout(() => celebrate(`Aujourd'hui : ${list[0].ev.title}. ${festiveFor(list[0].ev.title)}`), 700);
+  setTimeout(() => celebrate(`${tr("Aujourd'hui :", 'Today:')} ${list[0].ev.title}. ${festiveFor(list[0].ev.title)}`), 700);
 }
 
 /* ================= toast ================= */
@@ -5647,7 +5743,7 @@ function toast(msg, undo) {
   const t = $('#toast'), shown = !t.hidden && !toastOut;
   if (toastOut) { toastOut.cancel(); toastOut = null; }
   t.textContent = msg;
-  if (undo) { const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-act'; b.textContent = 'Annuler'; b.addEventListener('click', () => { hideToast(true); undo(); }); t.appendChild(b); }
+  if (undo) { const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-act'; b.textContent = tr('Annuler', 'Undo'); b.addEventListener('click', () => { hideToast(true); undo(); }); t.appendChild(b); }
   t.hidden = false; clearTimeout(toastT);
   // un message en remplace un autre : petite pulsation au lieu de tout rejouer
   if (shown && canAnimate(t)) t.animate([{ transform: 'scale(.97)' }, { transform: 'none' }], { duration: 240, easing: EASE.out });
@@ -5675,7 +5771,7 @@ function startDrag(kind, x, y, target) {
   } else {
     const b = target.closest('.blk'), ev = b && getEvent(b.dataset.id);
     if (!ev) return false;
-    if (!canEdit(ev)) { toast("Cet événement se modifie dans l'agenda du téléphone."); return false; }
+    if (!canEdit(ev)) { toast(tr("Cet événement se modifie dans l'agenda du téléphone.", "This event is edited in the phone's calendar.")); return false; }
     const s = +b.dataset.s, e = +b.dataset.e;
     drag = { kind, ev, col, el: b, s, e, s0: s, e0: e, col0: col, grab: colMinutes(col, y) - s, os: +b.dataset.os, oe: +b.dataset.oe };
     b.classList.add('dragging'); b.style.left = '1px'; b.style.width = 'calc(100% - 2px)';
@@ -5704,7 +5800,7 @@ function paintDrag() {
   const d = drag, e = Math.min(d.e, 1440);
   d.el.style.top = (d.s / 60 * H) + 'px';
   d.el.style.height = Math.max(18, (e - d.s) / 60 * H - 2) + 'px';
-  d.el.dataset.time = `${hhmm(d.s)}–${e >= 1440 ? '24:00' : hhmm(e)}`;
+  d.el.dataset.time = `${clock(d.s)}–${clock(e)}`;
 }
 function cancelDrag() { if (!drag) return; const d = drag; drag = null; if (d.kind === 'create') d.el.remove(); render(); }
 function endDrag() {
@@ -5728,7 +5824,7 @@ function endDrag() {
   if (ev.example) { Object.assign(ev, ch); render(); undo = () => { Object.assign(ev, was); render(); }; }
   else if (ev.dev) { if (!devSave({ ...ev, ...ch }, ev.dev.cal)) render(); }
   else { putEvent({ ...ev, ...ch, updated: Date.now() }); undo = () => { const cur = getEvent(ev.id); if (cur) putEvent({ ...cur, ...was, updated: Date.now() }); }; }
-  toast(`${ev.title} · ${fmt(NS, { weekday: 'short', day: 'numeric' })} ${ch.start}–${ch.end}`, undo);
+  toast(`${ev.title} · ${fmt(NS, { weekday: 'short', day: 'numeric' })} ${clockOf(ch.start)}–${clockOf(ch.end)}`, undo);
   requestAnimationFrame(() => { const nb = document.querySelector(`.blk[data-id="${CSS.escape(String(ev.id))}"]`); if (nb && !reduced()) nb.classList.add('settle'); });
 }
 (() => {
@@ -5863,24 +5959,312 @@ setInterval(() => {
 }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { paintVisitor(); render(); } });
 
+/* ================= English texts =================
+   Le français, écrit partout ailleurs dans le fichier, reste la référence. Sur un téléphone qui n'est pas en français,
+   ce bloc remplace les noms et les textes des oiseaux et des arbres, les listes, et le texte fixe de la page.
+   Un nouvel oiseau ou un nouvel arbre doit aussi être ajouté ici (sinon il garde son nom français). */
+if (EN) {
+  // id: [name, fact]
+  const BIRDS_EN = {
+    'mesange-bleue': ["Blue tit", "It often lays more than ten eggs in one clutch, a record among small garden birds."],
+    'rouge-gorge': ["European robin", "It sings almost all year round, even in midwinter, to defend its territory."],
+    charbonniere: ["Great tit", "Its “tea-cher, tea-cher” song sounds like a squeaky bicycle pump."],
+    pinson: ["Common chaffinch", "Its song changes from one region to the next: ornithologists speak of dialects."],
+    'moineau-friquet': ["Tree sparrow", "Look for its chestnut cap and the black spot on its white cheek."],
+    moineau: ["House sparrow", "It takes dust baths to look after its feathers and get rid of parasites."],
+    merle: ["Common blackbird", "Only the male is black with an orange-yellow bill. The female is brown."],
+    rougequeue: ["Black redstart", "It never stops quivering its rusty tail, like a nervous twitch."],
+    troglodyte: ["Eurasian wren", "It weighs about ten grams, yet its song is one of the most powerful for its size."],
+    'bergeronnette-printaniere': ["Yellow wagtail", "Bright yellow, it follows cows through the meadows to catch the insects they stir up."],
+    bergeronnette: ["White wagtail", "It bobs its tail up and down as it trots across lawns and car parks."],
+    chardonneret: ["European goldfinch", "Its fine bill lets it pick the seeds out of thistles. Its French name comes from “chardon”, the thistle."],
+    bouvreuil: ["Eurasian bullfinch", "In spring, it feasts on the buds of fruit trees."],
+    sittelle: ["Eurasian nuthatch", "It climbs down trunks head first, something woodpeckers cannot do."],
+    verdier: ["European greenfinch", "In spring, the male shows off with a slow, flapping flight, like a butterfly."],
+    accenteur: ["Dunnock", "Discreet, it is often taken for a sparrow, but its bill is as fine as a needle."],
+    geai: ["Eurasian jay", "Every autumn it buries thousands of acorns. The ones it forgets grow into oaks."],
+    'pic-mar': ["Middle spotted woodpecker", "It rarely drums: it would rather call with a series of nasal cries."],
+    torcol: ["Eurasian wryneck", "This woodpecker does not dig holes. When disturbed, it twists its head like a snake and hisses."],
+    'pic-epeiche': ["Great spotted woodpecker", "It drums on trunks at more than ten beats a second to claim its territory."],
+    'longue-queue': ["Long-tailed tit", "Its tail is longer than its body. In winter, these birds sleep huddled in a row on a branch."],
+    'martin-pecheur': ["Common kingfisher", "It dives like a blue arrow to catch small fish."],
+    huppe: ["Eurasian hoopoe", "It fans out its orange crest when it lands or feels uneasy. Its song goes “oop-oop-oop”."],
+    loriot: ["Eurasian golden oriole", "Bright yellow, yet it stays hidden in the treetops. You hear it far more often than you see it."],
+    'roitelet-triple': ["Common firecrest", "With the goldcrest, it is the smallest bird in Europe: it weighs barely 5 grams."],
+    roitelet: ["Goldcrest", "At 5 to 6 grams, it is the smallest bird in Europe."],
+    'pie-bavarde': ["Eurasian magpie", "It is one of the few birds that recognise themselves in a mirror."],
+    etourneau: ["Common starling", "It is a brilliant mimic: it copies the songs of other birds, and even phone ringtones."],
+    'pigeon-ramier': ["Common wood pigeon", "It is the largest pigeon in Europe; you can tell it by the white patch on its neck."],
+    tourterelle: ["Eurasian collared dove", "It came from Asia and spread across the whole of Europe in less than a century."],
+    'pigeon-biset': ["Rock dove", "The ancestor of our city pigeons, it nests on cliffs in the wild."],
+    'pigeon-colombin': ["Stock dove", "Unlike the wood pigeon, it nests in holes in old trees, often ones dug by black woodpeckers."],
+    'tourterelle-bois': ["European turtle dove", "Its soft, purring coo announces the summer; it has become rare."],
+    'fauvette-jardins': ["Garden warbler", "Its plumage is very plain, but its song is a long, deep and tuneful warble."],
+    'fauvette-grisette': ["Common whitethroat", "The male takes off singing above the bushes, then dives back into the brambles."],
+    fauvette: ["Eurasian blackcap", "Only the male wears a black cap; the female's is reddish brown."],
+    grive: ["Song thrush", "It smashes snail shells on a stone that it uses again and again as an anvil."],
+    'grive-draine': ["Mistle thrush", "It is the largest of our thrushes; it sings from the very tops of trees, even in rain and wind."],
+    'grive-mauvis': ["Redwing", "The smallest of our thrushes arrives from the North in winter; look for its pale eyebrow and rusty flanks."],
+    'merle-plastron': ["Ring ouzel", "The blackbird's mountain cousin wears a white crescent on its chest."],
+    'pic-vert': ["European green woodpecker", "It feeds mostly on ants, which it catches on the ground with its long sticky tongue."],
+    'mesange-noire': ["Coal tit", "It is the smallest tit in Europe; it hides seeds for the winter."],
+    'mesange-huppee': ["Crested tit", "Its little black and white striped crest makes it unmistakable."],
+    grimpereau: ["Short-toed treecreeper", "It climbs trunks in a spiral, from bottom to top, propped up on its tail."],
+    hirondelle: ["Barn swallow", "Every year it travels more than 10,000 km to spend the winter in Africa."],
+    'gros-bec': ["Hawfinch", "Its huge bill can crack cherry stones, squeezing with a force of more than 30 kilos."],
+    hypolais: ["Melodious warbler", "Its scientific name means “many-tongued”: it gladly weaves other birds' songs into its fast chatter."],
+    'pouillot-bonelli': ["Western Bonelli's warbler", "Its song is a short, dry, even trill, heard in sunny oak and pine woods."],
+    'pouillot-fitis': ["Willow warbler", "Almost identical to the chiffchaff, it is best told apart by its song, a soft falling scale."],
+    'pouillot-siffleur': ["Wood warbler", "Its whole body trembles as it sings: its trill sounds like a coin spinning on a table."],
+    pouillot: ["Common chiffchaff", "Its song repeats its own name, “chiff-chaff”, on two alternating notes."],
+    serin: ["European serin", "It is the smallest finch in Europe; its song sounds like tinkling glass."],
+    nonnette: ["Marsh tit", "It hides seeds all over the place and remembers where they are for days."],
+    rossignol: ["Common nightingale", "It also sings at night: its repertoire has more than 200 different phrases."],
+    'tarier-pres': ["Whinchat", "Close to the stonechat, it is recognised by its long white eyebrow."],
+    'traquet-motteux': ["Northern wheatear", "When it flies off, it shows a bright white rump and a tail marked with a black T."],
+    tarier: ["European stonechat", "Perched on top of a bush, it goes “tac-tac”, like two pebbles knocked together."],
+    'bergeronnette-ruisseaux': ["Grey wagtail", "It constantly bobs its very long tail beside mountain streams."],
+    corneille: ["Carrion crow", "Very clever, it knows how to use cars to crack nuts."],
+    choucas: ["Western jackdaw", "Its grey nape and pale eyes set it apart; it stays with the same partner all its life."],
+    martinet: ["Common swift", "It spends almost its whole life in flight: it eats, drinks and even sleeps in the air."],
+    'alouette-lulu': ["Woodlark", "It sings while circling high in the sky, and sometimes even at night."],
+    'pipit-arbres': ["Tree pipit", "It takes off from a tree singing, then parachutes back down with wings and tail spread."],
+    'pipit-farlouse': ["Meadow pipit", "A small brown bird of the meadows, seen all over France in winter."],
+    'pipit-spioncelle': ["Water pipit", "In summer it lives in the mountains above the forests; in winter it comes down to lakes and rivers."],
+    alouette: ["Eurasian skylark", "It sings as it climbs very high into the sky, sometimes for several minutes without a break."],
+    coucou: ["Common cuckoo", "It does not build a nest: the female lays her eggs in those of other birds."],
+    'coucou-geai': ["Great spotted cuckoo", "Like the common cuckoo, it lays in other birds' nests, especially those of magpies."],
+    buse: ["Common buzzard", "It is often seen perched on a roadside post, watching for voles."],
+    crecerelle: ["Common kestrel", "It hovers: it hangs still in the wind to spot its prey."],
+    epervier: ["Eurasian sparrowhawk", "The female is almost twice as heavy as the male."],
+    'milan-noir': ["Black kite", "Back from Africa in spring, it likes to pick dead fish off the surface of the water."],
+    'milan-royal': ["Red kite", "Its long, forked, rusty tail works as a rudder: a simple flick and it turns."],
+    pelerin: ["Peregrine falcon", "In a dive it passes 300 km/h: it is the fastest animal in the world."],
+    busard: ["Western marsh harrier", "It hunts by skimming the reeds, its wings raised in a V."],
+    balbuzard: ["Osprey", "It dives feet first and can turn one toe backwards to keep a better grip on its fish."],
+    'aigle-royal': ["Golden eagle", "Its wingspan is over 2 metres; a pair often reuses the same nest, making it bigger every year."],
+    'aigle-botte': ["Booted eagle", "It is the smallest eagle in Europe, barely larger than a buzzard; its legs are feathered down to the toes, like boots."],
+    autour: ["Northern goshawk", "The sparrowhawk's big cousin hunts in the forest, weaving between the trunks at full speed."],
+    bondree: ["European honey buzzard", "It digs up wasp nests to eat the larvae; small, tightly packed feathers protect its face from stings."],
+    circaete: ["Short-toed snake eagle", "It lives almost entirely on snakes, which it swallows whole."],
+    elanion: ["Black-winged kite", "This small white and grey raptor with red eyes hovers like a kestrel; it settled in France a few decades ago."],
+    hobereau: ["Eurasian hobby", "So fast that it catches swallows, swifts and dragonflies in flight."],
+    'pinson-nord': ["Brambling", "It comes from Scandinavia to spend the winter in France; some years, millions gather in the beech forests."],
+    tarin: ["Eurasian siskin", "An acrobat, it hangs upside down from alder cones to pick out the seeds."],
+    'grive-litorne': ["Fieldfare", "It arrives from the North in noisy flocks; to defend their nests, fieldfares bomb intruders with droppings!"],
+    jaseur: ["Bohemian waxwing", "Its wingtips carry little red drops, like sealing wax; it only comes to France some winters."],
+    'rougequeue-fb': ["Common redstart", "The male has a white forehead, a black throat and an orange chest; it constantly quivers its rusty tail."],
+    'gobemouche-noir': ["European pied flycatcher", "It readily nests in nest boxes; the black and white male has a small white spot on its forehead."],
+    gobemouche: ["Spotted flycatcher", "From its perch it darts out to snap up an insect in flight, then often returns to the very same spot."],
+    'bruant-zizi': ["Cirl bunting", "Its song is a dry little rattle; the male has a black throat and a yellow-striped face."],
+    'bruant-fou': ["Rock bunting", "It lives on rocky mountain slopes; its grey head is striped with black."],
+    'bruant-ortolan': ["Ortolan bunting", "Now rare, it is a protected species; it spends the winter in Africa."],
+    'bruant-proyer': ["Corn bunting", "The biggest of our buntings sings from a wire, with a sound like a jangling bunch of keys."],
+    'bruant-jaune': ["Yellowhammer", "The male, with his bright yellow head, sings all summer from the top of a hedge."],
+    linotte: ["Common linnet", "In spring the male has a raspberry red forehead and chest; small flocks twitter over waste ground."],
+    'bec-croise': ["Red crossbill", "The two halves of its bill cross over: a perfect tool for prising open the scales of pine cones."],
+    'pic-epeichette': ["Lesser spotted woodpecker", "No bigger than a sparrow, it is the smallest woodpecker in Europe."],
+    'pie-grieche-tr': ["Woodchat shrike", "Like other shrikes, it impales its prey on thorns; its cap is reddish brown."],
+    'pie-grieche': ["Red-backed shrike", "It impales its prey on thorns, like a larder: it is sometimes called the “butcher bird”."],
+    vanneau: ["Northern lapwing", "To lead a predator away from its young, it pretends to have a broken wing."],
+    'perdrix-rouge': ["Red-legged partridge", "With its red bill and legs, it runs rather than flies when disturbed."],
+    perdrix: ["Grey partridge", "Its chicks can run and peck only a few hours after hatching."],
+    faisan: ["Common pheasant", "Native to Asia, it was brought to Europe very long ago, perhaps as early as Antiquity."],
+    'hirondelle-rivage': ["Sand martin", "It digs its nest at the end of a tunnel in sandy banks, in colonies."],
+    'hirondelle-rochers': ["Eurasian crag martin", "It nests on mountain cliffs and stays in the South of France all year round."],
+    'hirondelle-fenetre': ["Western house martin", "Under the eaves it builds a closed nest of mud pellets, with a small round entrance."],
+    caille: ["Common quail", "You hear it far more often than you see it: its “wet-my-lips” call rings out over the wheat fields."],
+    'corbeau-freux': ["Rook", "It lives in noisy colonies called rookeries; the base of its bill is bare and whitish."],
+    corbeau: ["Common raven", "It is the largest songbird in the world; it can play, slide on snow and even imitate voices."],
+    rollier: ["European roller", "In spring, the male performs aerobatics, barrel rolls included, hence its name."],
+    'heron-gardeboeufs': ["Western cattle egret", "It follows cows and horses to catch the insects they disturb as they walk."],
+    blongios: ["Little bittern", "It is the smallest heron in Europe; when threatened, it freezes with its bill to the sky to blend in with the reeds."],
+    'heron-pourpre': ["Purple heron", "Shyer than the grey heron, it hides in large reed beds."],
+    heron: ["Grey heron", "It can stand still for long minutes before spearing a fish with a stab of its bill."],
+    'canard-mandarin': ["Mandarin duck", "Native to Asia, this colourful duck nests in tree holes; its ducklings jump from the nest without getting hurt."],
+    colvert: ["Mallard", "Only the male has a bottle-green head; the female, all brown, stays hidden on her nest."],
+    cygne: ["Mute swan", "It is recognised by the black knob at the base of its orange bill."],
+    foulque: ["Eurasian coot", "Its toes are not webbed but edged with lobes, which help it swim and walk on mud."],
+    gallinule: ["Common moorhen", "It nods its head as it swims and keeps flicking up its tail, showing white feathers."],
+    'grebe-castagneux': ["Little grebe", "The smallest of our grebes dives at the slightest danger and comes up further away, hidden in the plants."],
+    grebe: ["Great crested grebe", "In spring, pairs dance face to face on the water, offering each other weeds."],
+    'goeland-leucophee': ["Yellow-legged gull", "This is the big yellow-legged gull of the Mediterranean coast, which also settles in towns."],
+    mouette: ["Black-headed gull", "Its chocolate brown hood is only there in spring: in winter, just a small spot remains behind the eye."],
+    macareux: ["Atlantic puffin", "Its big striped bill is only this colourful in spring; it can hold more than ten small fish at once."],
+    avocette: ["Pied avocet", "Its long upturned bill sweeps the mud from side to side to find tiny animals."],
+    becassine: ["Common snipe", "When it dives, its tail feathers vibrate and make a bleating sound, like a little goat."],
+    'chevalier-culblanc': ["Green sandpiper", "When it flies off, it shows a white rump that stands out against its very dark wings."],
+    'chevalier-guignette': ["Common sandpiper", "It constantly bobs its rear as it walks along the water's edge."],
+    'chevalier-sylvain': ["Wood sandpiper", "It stops off in French marshes in spring and late summer, between Africa and Scandinavia."],
+    'courlis-corlieu': ["Whimbrel", "Its long, down-curved bill is made for probing the mud; it whistles seven notes in a row."],
+    'pluvier-dore': ["European golden plover", "It arrives from the Far North in winter; in spring its belly turns black, edged with a white band."],
+    phragmite: ["Sedge warbler", "Its song is a fast, varied chatter; it has a broad cream eyebrow."],
+    rousserolle: ["Common reed warbler", "It hangs its nest from several reed stems, like a little hammock."],
+    aigrette: ["Little egret", "It stirs the water with its feet to flush out small fish: its yellow toes work like bait."],
+    cincle: ["White-throated dipper", "It is the only songbird that walks underwater, on the bed of mountain streams, to look for larvae."],
+    cormoran: ["Great cormorant", "Its feathers get wet so it can dive better: after fishing, it dries them with wings outstretched."],
+    tichodrome: ["Wallcreeper", "It climbs mountain cliffs, opening its bright red wings like a butterfly."],
+    flamant: ["Greater flamingo", "Its pink colour comes from the tiny shrimps and algae it filters with its bill, head upside down."],
+    spatule: ["Eurasian spoonbill", "It sweeps the water from left to right with its spoon-shaped bill to catch its food."],
+    vautour: ["Griffon vulture", "On wings more than 2.5 metres across, it glides for hours on warm air without a single beat."],
+    gypaete: ["Bearded vulture", "It drops bones from high in the air to break them on the rocks, then eats the marrow and even the pieces."],
+    'cigogne-noire': ["Black stork", "Unlike its white cousin, it is very shy and nests deep in large forests."],
+    grue: ["Common crane", "Its great V-shaped flocks cross France in autumn and at the end of winter, trumpeting as they go."],
+    cigogne: ["White stork", "Every year it returns to the same nest, which can weigh up to a tonne."],
+    guepier: ["European bee-eater", "It catches bees in flight and rubs their sting off on a branch before swallowing them."],
+    'pic-noir': ["Black woodpecker", "It is the largest woodpecker in Europe; its old holes are used as nests by the boreal owl."],
+    hulotte: ["Tawny owl", "The famous “too-whit, too-whoo” is often a duet: the female's sharp “kewick” and the male's hoot."],
+    cheveche: ["Little owl", "The bird of the goddess Athena, this small owl also hunts in broad daylight, perched on a post."],
+    effraie: ["Barn owl", "Its heart-shaped face guides sounds to its ears: it can hunt in complete darkness."],
+    tengmalm: ["Boreal owl", "Its square head and raised eyebrows make it look forever surprised. It nests in old black woodpecker holes."],
+    'petit-duc': ["Eurasian scops owl", "No bigger than a blackbird, it repeats a fluty “tyoo” every two or three seconds on summer nights."],
+    'grand-duc': ["Eurasian eagle-owl", "It is the largest owl in Europe: its open wings can span more than 1.70 m."],
+    engoulevent: ["European nightjar", "It hunts moths with its bill wide open, and its song sounds like the purr of a small engine."],
+    'hibou-marais': ["Short-eared owl", "Unlike most owls, it often hunts in broad daylight, flying low over the meadows."],
+    chevechette: ["Eurasian pygmy owl", "No bigger than a sparrow, it is the smallest owl in Europe; it stores food for the winter."],
+    oedicneme: ["Eurasian stone-curlew", "Motionless in stony fields, it melts into the ground; its big yellow eyes help it hunt at dusk."],
+    bihoreau: ["Black-crowned night heron", "This small, stocky heron hunts mostly at nightfall; it spends the day hidden in the trees."],
+    becasse: ["Eurasian woodcock", "Its eyes are set so high on its head that it can see almost all the way around."],
+  };
+  const TREES_EN = {
+    chene: ["Pedunculate oak", "A single oak can be home to more than 2,000 species of insects, birds, mosses and fungi."],
+    erable: ["Sycamore maple", "Its winged fruits, called samaras, spin like helicopters as they fall."],
+    hetre: ["Common beech", "On young beeches, the dry leaves often stay on all winter."],
+    bouleau: ["Silver birch", "Its white bark reflects sunlight and protects it from the heat."],
+    tilleul: ["Small-leaved lime", "Its scented flowers make a herbal tea said to help you sleep."],
+    noisetier: ["Common hazel", "Its yellow catkins appear as early as February, long before the leaves."],
+    chataignier: ["Sweet chestnut", "Some sweet chestnuts in Europe are more than a thousand years old."],
+    frene: ["Common ash", "Its leaf is made of 9 to 13 leaflets: what looks like one leaf is only a piece of it."],
+    marronnier: ["Horse chestnut", "Its conkers are poisonous: do not mistake them for sweet chestnuts!"],
+    platane: ["London plane", "Its bark falls off in flakes, which leaves the trunk all patchy."],
+    houx: ["Holly", "At the top of the tree, the leaves often have no prickles: out of reach of animals, there is no need for defence."],
+    sorbier: ["Rowan", "Its red berries are a feast for thrushes and blackbirds in autumn."],
+    saule: ["White willow", "Its bark contains salicin, the substance that led to aspirin."],
+    charme: ["Common hornbeam", "Its wood is so hard that it was called “ironwood” and used to make gears."],
+    merisier: ["Wild cherry", "It is the wild ancestor of our cherry trees; birds love its little cherries."],
+    olivier: ["Olive tree", "It can live for more than 2,000 years; the silver underside of its leaves makes it shimmer in the wind."],
+    'pin-sylvestre': ["Scots pine", "The top of its trunk turns bright orange; its needles always come in pairs."],
+    if: ["Common yew", "Every part of it is poisonous, except the red flesh of its fruits; some yews are more than a thousand years old."],
+    tremble: ["Aspen", "Its leaves hang from long flat stalks and tremble at the slightest breath of wind."],
+    aulne: ["Common alder", "It grows with its feet in the water; its wood does not rot under water and was used for the piles of Venice."],
+    robinier: ["Black locust", "It came from America and has scented clusters of white flowers: they give what is sold as “acacia” honey."],
+    noyer: ["Common walnut", "Its nuts grow inside a green husk that stains your fingers brown."],
+    pommier: ["Apple tree", "All our apples come from a wild apple tree that still grows in the mountains of Kazakhstan."],
+    figuier: ["Fig tree", "The “fig” is really a pouch filled with tiny flowers, pollinated by a little wasp."],
+    aubepine: ["Common hawthorn", "Its white flowers announce the month of May; its small red berries feed the birds in winter."],
+    sureau: ["Elder", "Its flowers flavour cordials, and its black berries delight the warblers at the end of summer."],
+    meleze: ["European larch", "It is the only conifer in our mountains that drops its needles in winter, after turning gold in autumn."],
+    liquidambar: ["Sweet gum", "In autumn its star-shaped leaves take on fiery colours, from yellow to purple."],
+    'chene-vert': ["Holm oak", "This southern oak keeps its leaves all year; on young shoots they prickle like holly."],
+    'alisier-blanc': ["Whitebeam", "The underside of its leaves is white and velvety: in the wind, the tree seems to be covered in snow."],
+    'bouleau-pubescent': ["Downy birch", "The silver birch's cousin copes with the waterlogged soil of peat bogs; its young twigs are downy."],
+    griottier: ["Sour cherry", "Its tart cherries, called morellos, are perfect for jams and cakes."],
+    'chene-sessile': ["Sessile oak", "Its acorns “sit” directly on the twig, while those of the pedunculate oak hang from a stalk."],
+    cormier: ["Service tree", "Its small pear-shaped fruits are only eaten when overripe; it is one of the rarest trees in France."],
+    'erable-plane': ["Norway maple", "Its leaves look like those of the plane tree; a broken stalk oozes sap as white as milk."],
+    neflier: ["Medlar", "Its fruits only become good to eat after the first frosts, once they have softened."],
+    'peuplier-noir': ["Black poplar", "It grows along rivers; in spring its seeds fly off in white fluff, like cotton."],
+    poirier: ["Pear tree", "Its white flowers with red stamens open before those of the apple tree."],
+    prunier: ["Plum tree", "Mirabelle, quetsche, greengage: all these plums come from varieties of the same tree."],
+    'tilleul-grandes': ["Large-leaved lime", "It flowers one or two weeks before the small-leaved lime; its leaves are downy underneath."],
+    'arbre-judee': ["Judas tree", "Its pink flowers appear before the leaves, straight on the branches and even on the trunk."],
+    catalpa: ["Indian bean tree", "Its name comes from its fruits, long pods like beans that hang on all winter."],
+    tulipier: ["Tulip tree", "Its green and orange flowers look like tulips; its leaf seems to have been cut with scissors."],
+    'chene-rouge': ["Northern red oak", "It came from North America and turns a brilliant red in autumn."],
+    paulownia: ["Foxglove tree", "It grows very fast and in spring is covered in clusters of mauve flowers that smell of violets."],
+    magnolia: ["Southern magnolia", "Its big white flowers can be 25 centimetres across and smell of lemon."],
+    sequoia: ["Giant sequoia", "In California it is the biggest tree in the world; its thick, spongy bark resists fire."],
+    'cypres-chauve': ["Bald cypress", "This swamp conifer drops its needles in winter; its roots form “knees” that rise out of the water."],
+    ginkgo: ["Ginkgo", "It is a living fossil: the species was already here in the days of the dinosaurs."],
+  };
+  for (const b of BIRDS) if (BIRDS_EN[b.id]) [b.name, b.fact] = BIRDS_EN[b.id];
+  for (const t of TREES) if (TREES_EN[t.id]) [t.name, t.fact] = TREES_EN[t.id];
+  Object.assign(FRUIT_EN, {
+    "ses chatons qui s'effritent": 'its crumbling catkins', "ses samares, restées accrochées tout l'hiver": 'its winged seeds, still hanging on all winter', "ses boules, qui restent tout l'hiver": 'its seed balls, which stay on all winter',
+    "ses chatons": "its catkins", "ses glands encore verts": "its acorns, still green", "ses glands mûrs": "its ripe acorns", "ses grappes de fleurs": "its clusters of flowers",
+    "ses samares encore vertes": "its winged seeds, still green", "ses samares, prêtes à tournoyer": "its winged seeds, ready to spin", "ses petites fleurs en pompon": "its little pompom flowers",
+    "ses faînes encore vertes": "its beechnuts, still green", "ses faînes ouvertes": "its open beechnuts", "ses chatons dorés": "its golden catkins", "ses chatons de graines": "its seed catkins",
+    "ses petits chatons fermés, prêts pour le printemps": "its small closed catkins, ready for spring", "ses fleurs parfumées": "its scented flowers", "ses petits fruits ronds et leurs bractées": "its small round fruits on their leafy wings",
+    "ses chatons jaunes": "its yellow catkins", "ses derniers chatons": "its last catkins", "ses noisettes encore vertes": "its hazelnuts, still green", "ses noisettes mûres": "its ripe hazelnuts",
+    "ses longs chatons crème": "its long cream catkins", "ses bogues et leurs châtaignes": "its prickly husks and their chestnuts", "ses touffes de fleurs pourpres, avant les feuilles": "its tufts of purple flowers, out before the leaves",
+    "ses grappes de samares": "its bunches of winged seeds", "ses chandelles de fleurs": "its candles of flowers", "ses bogues encore vertes": "its prickly husks, still green", "ses marrons tout brillants": "its shiny conkers",
+    "ses petites boules de fleurs rouges": "its little balls of red flowers", "ses boules de graines": "its seed balls", "ses petites fleurs blanches": "its small white flowers", "ses baies encore vertes": "its berries, still green",
+    "ses baies rouges": "its red berries", "ses baies rouges, précieuses pour les oiseaux en hiver": "its red berries, precious to birds in winter", "ses bouquets de fleurs blanches": "its bunches of white flowers",
+    "ses baies qui mûrissent": "its ripening berries", "ses baies rouges, le festin des grives": "its red berries, a feast for thrushes", "ses chatons duveteux": "its fluffy catkins", "ses grappes de fruits ailés": "its clusters of winged fruits",
+    "ses fleurs blanches": "its white flowers", "ses cerises": "its cherries", "ses grappes de petites fleurs": "its clusters of small flowers", "ses olives encore vertes": "its olives, still green",
+    "ses olives qui virent au violet": "its olives, turning purple", "ses olives noires, prêtes pour la récolte": "its black olives, ready to harvest", "ses chatons jaunes, chargés de pollen": "its yellow catkins, heavy with pollen",
+    "ses jeunes pommes de pin, encore vertes": "its young pine cones, still green", "ses pommes de pin brunes": "its brown pine cones", "ses fruits rouges en petites coupes": "its red fruits, like little cups",
+    "ses fruits rouges, que les grives adorent": "its red fruits, which thrushes love", "ses chatons gris et duveteux": "its fluffy grey catkins", "ses chatons pourpres et ses petits cônes": "its purple catkins and small cones",
+    "ses petits cônes encore verts": "its small cones, still green", "ses petits cônes bruns": "its small brown cones", "ses chatons pendants et ses petits cônes noirs": "its hanging catkins and small black cones",
+    "ses grappes de fleurs blanches parfumées": "its clusters of scented white flowers", "ses gousses encore vertes": "its pods, still green", "ses gousses brunes et plates": "its flat brown pods",
+    "ses gousses sèches, restées accrochées": "its dry pods, still hanging on", "ses noix, encore dans leur brou vert": "its walnuts, still in their green husks", "ses noix, sorties de leur brou": "its walnuts, out of their husks",
+    "ses fleurs blanc rosé": "its pinkish white flowers", "ses petites pommes encore vertes": "its small apples, still green", "ses pommes rouges": "its red apples", "ses figues encore vertes": "its figs, still green",
+    "ses figues violettes": "its purple figs", "ses cenelles, petites baies rouges": "its haws, small red berries", "ses dernières cenelles, un régal pour les grives": "its last haws, a treat for thrushes",
+    "ses larges ombelles de fleurs crème": "its broad heads of cream flowers", "ses baies noires": "its black berries", "ses dernières baies noires": "its last black berries", "ses « roses », de petits cônes roses dressés": "its “roses”, small upright pink cones",
+    "ses boules piquantes encore vertes": "its spiky balls, still green", "ses boules piquantes brunes": "its brown spiky balls", "ses boules piquantes, qui restent tout l'hiver": "its spiky balls, which stay on all winter",
+    "ses baies rouge orangé": "its orange-red berries", "ses griottes rouge vif": "its bright red morello cherries", "ses glands encore verts, collés au rameau": "its acorns, still green, sitting right on the twig",
+    "ses glands mûrs, sans queue": "its ripe acorns, without a stalk", "ses petites cormes encore vertes": "its small fruits, still green", "ses cormes, petites poires jaunes et rouges": "its fruits, like small yellow and red pears",
+    "ses bouquets de fleurs jaune-vert": "its bunches of yellow-green flowers", "ses samares très écartées, encore vertes": "its widely spread winged seeds, still green", "ses samares aux ailes grandes ouvertes": "its winged seeds, wide open",
+    "ses grandes fleurs blanches": "its large white flowers", "ses nèfles encore vertes": "its medlars, still green", "ses nèfles et leur couronne de sépales": "its medlars and their crown of sepals",
+    "ses nèfles, devenues blettes avec le gel": "its medlars, softened by the frost", "ses chatons rouges": "its red catkins", "ses graines dans leur duvet de coton": "its seeds in their cotton fluff",
+    "ses fleurs blanches au cœur rouge": "its white flowers with red hearts", "ses petites poires encore vertes": "its small pears, still green", "ses poires jaunes": "its yellow pears", "ses prunes violettes": "its purple plums",
+    "ses fleurs roses, serrées à même les rameaux": "its pink flowers, packed right along the twigs", "ses gousses plates brun-rouge": "its flat reddish brown pods", "ses fleurs blanches tachetées": "its spotted white flowers",
+    "ses très longues gousses": "its very long pods", "ses longues gousses, qui pendent tout l'hiver": "its long pods, which hang on all winter", "ses fleurs en forme de tulipe": "its tulip-shaped flowers", "ses cônes de samares": "its cones of winged seeds",
+    "ses gros glands trapus, encore verts": "its big stubby acorns, still green", "ses gros glands trapus": "its big stubby acorns", "ses grappes de fleurs mauves": "its clusters of mauve flowers", "ses capsules ovales": "its oval seed pods",
+    "ses capsules, qui restent tout l'hiver": "its seed pods, which stay on all winter", "ses cônes rouges aux graines rouges": "its red cones with red seeds", "ses petits cônes ovales": "its small oval cones",
+    "ses petits cônes ronds, encore verts": "its small round cones, still green", "ses petits cônes ronds": "its small round cones", "ses fruits encore verts": "its fruits, still green", "ses fruits dorés": "its golden fruits",
+  });
+  Object.assign(RARITY, { 1: 'Common', 2: 'Uncommon', 3: 'Rare', 4: 'Very rare' });
+  Object.assign(HABITATS, { jardin: 'Gardens and towns', bois: 'Woods and forests', champs: 'Fields and meadows', eau: 'Rivers and marshes', mer: 'Seashore', montagne: 'Mountains', rapace: 'Bird of prey', nuit: 'Night bird' });
+  MONTHS.splice(0, 12, 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December');
+  LBL.night = 'Night bird · ';
+  LBL.stay = (a, z) => `Seen in France from ${a} to ${z}.`;
+  CHEERS.splice(0, CHEERS.length, "Have a lovely day!", "You'll get there, step by step.", "Little by little, the bird builds its nest.", "I believe in you!", "Taking a break counts too.", "Every little step counts.", "You're doing your best, and that's already a lot.", "Don't forget to drink some water!", "Take a deep breath, all is well.", "You can be proud of yourself today.", "The sun is shining for you.", "You're allowed to take it slowly.", "Chin up, the day is yours!", "A smile, and off we go!", "You deserve a beautiful day.", "Look up, the sky is lovely.", "Tweet tweet! You've got this.", "Thanks for stopping by!");
+  CHEERS_NIGHT.splice(0, CHEERS_NIGHT.length, "It's late… get some rest.", "Good night, see you tomorrow!", "The stars are watching over you.", "You've earned your sleep.", "Sweet dreams.", "Hoo-hoo! Off to bed, little bird.");
+
+  // texte fixe de la page (en-tête, onglets, panneau de l'artefact) : chaque texte français est remplacé là où il se trouve
+  const PAGE_EN = {
+    'Changer de vue': 'Change view', 'Précédent': 'Previous', 'Suivant': 'Next', "Aujourd'hui": 'Today', 'Réglages': 'Settings', 'Les feuilles de la branche': 'The leaves on the branch', 'Visiteur du jour': "Today's visitor",
+    'Nouvel événement': 'New event', 'Vues': 'Views', 'Jour': 'Day', 'Semaine': 'Week', 'Mois': 'Month', 'Année': 'Year', 'Carnet': 'Notebook', 'Agenda': 'Calendar',
+    'Régler la branche': 'Set up the branch', 'La branche': 'The branch',
+    "Choisissez l'oiseau, la saison et l'arbre qui s'affichent sur la branche. Votre carnet et votre herbier ne changent pas : seuls l'oiseau et la feuille du jour peuvent y entrer.": "Choose the bird, season and tree shown on the branch. Your notebook and herbarium do not change: only today's bird and leaf can go in.",
+    'Oiseau': 'Bird', 'Saison': 'Season', 'Selon la date': 'By date', 'Printemps': 'Spring', 'Été': 'Summer', 'Automne': 'Autumn', 'Hiver': 'Winter', 'Arbre de la branche': 'Tree', 'Faire chanter': 'Make it sing', 'Revenir au tirage du jour': "Back to today's draw",
+    'Le widget': 'The widget', "Sur Android, le widget de l'écran d'accueil montre la branche du jour, l'oiseau du moment et vos trois prochains événements.": "On Android, the home screen widget shows today's branch, the current bird and your next three events.",
+    'Événements affichés': 'Events shown', 'Les miens': 'Mine', 'Un seul': 'Just one', 'Journée chargée': 'Busy day', 'Rien de prévu': 'Nothing planned', 'Moment de la journée': 'Time of day', 'Maintenant': 'Now', 'En journée': 'Daytime', 'La nuit': 'Night',
+    'Aperçu du widget': 'Widget preview', 'Le jardin': 'The garden', 'Le second widget, plus grand (4 × 3) : le visiteur du moment en gros plan sur la mangeoire, dans le jardin de la saison.': 'The second widget is larger (4 × 3): a close-up of the current visitor on the bird table, in the garden of the season.',
+    'Aperçu du widget Jardin': 'Garden widget preview', 'Nouveau !': 'New!',
+  };
+  for (const box of [$('#app'), $('#preview')]) {
+    if (!box) continue;
+    const w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), nodes = [];
+    while (w.nextNode()) nodes.push(w.currentNode);
+    for (const n of nodes) { const k = n.nodeValue.trim(); if (PAGE_EN[k]) n.nodeValue = n.nodeValue.replace(k, PAGE_EN[k]); }
+    box.querySelectorAll('[aria-label]').forEach(e => { const k = e.getAttribute('aria-label'); if (PAGE_EN[k]) e.setAttribute('aria-label', PAGE_EN[k]); });
+    if (PAGE_EN[box.getAttribute('aria-label')]) box.setAttribute('aria-label', PAGE_EN[box.getAttribute('aria-label')]);
+  }
+  // appli web : fiche d'installation en anglais
+  const mf = document.querySelector('link[rel="manifest"]'); if (mf) mf.href = 'manifest.en.webmanifest';
+}
+
 /* ================= panneau de la branche (artefact sur grand écran) ================= */
 (function previewPanel() {
   const pv = $('#preview'); if (!pv) return;
   if (!root.classList.contains('framed')) { pv.remove(); return; }
-  const SEASON_NAMES = { spring: 'printemps', summer: 'été', autumn: 'automne', winter: 'hiver' };
-  const opt = list => [...list].sort((a, b) => a.name.localeCompare(b.name, 'fr')).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
-  $('#pv-bird').innerHTML = `<option value="">Visiteur du moment</option><optgroup label="Le jour">${opt(BIRDS.filter(b => !b.night))}</optgroup><optgroup label="La nuit">${opt(BIRDS.filter(b => b.night))}</optgroup>`;
-  $('#pv-tree').innerHTML = `<option value="">Arbre du jour</option>${opt(TREES)}`;
+  const SEASON_NAMES = tr({ spring: 'printemps', summer: 'été', autumn: 'automne', winter: 'hiver' }, { spring: 'spring', summer: 'summer', autumn: 'autumn', winter: 'winter' });
+  const opt = list => [...list].sort((a, b) => a.name.localeCompare(b.name, LOC)).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+  $('#pv-bird').innerHTML = `<option value="">${tr('Visiteur du moment', 'Current visitor')}</option><optgroup label="${tr('Le jour', 'Daytime')}">${opt(BIRDS.filter(b => !b.night))}</optgroup><optgroup label="${tr('La nuit', 'Night')}">${opt(BIRDS.filter(b => b.night))}</optgroup>`;
+  $('#pv-tree').innerHTML = `<option value="">${tr('Arbre du jour', 'Tree of the day')}</option>${opt(TREES)}`;
   function sync() {
     const b = shownBird(), t = shownTree(), s = shownSeason(), note = fruitNote(t, s);
     $('#pv-bird').value = PREVIEW.bird; $('#pv-tree').value = PREVIEW.tree;
     pv.querySelectorAll('#pv-season button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.s === PREVIEW.season)));
-    $('#pv-now').innerHTML = `<b>${esc(b.name)}</b>${PREVIEW.bird ? '' : b.night ? ', visiteur de la nuit' : ', visiteur du jour'}, sur une branche ${/^[aeiouyàâéèêîôû]/i.test(t.name) ? "d'" : 'de '}<b>${esc(t.name.toLowerCase())}</b> en ${SEASON_NAMES[s]}${note ? ` : on y voit ${esc(note)}` : ''}.`;
+    $('#pv-now').innerHTML = tr(`<b>${esc(b.name)}</b>${PREVIEW.bird ? '' : b.night ? ', visiteur de la nuit' : ', visiteur du jour'}, sur une branche ${/^[aeiouyàâéèêîôû]/i.test(t.name) ? "d'" : 'de '}<b>${esc(t.name.toLowerCase())}</b> en ${SEASON_NAMES[s]}${note ? ` : on y voit ${esc(note)}` : ''}.`,
+      `<b>${esc(b.name)}</b>${PREVIEW.bird ? '' : b.night ? ", tonight's visitor" : ", today's visitor"}, on a branch from the <b>${esc(lowName(t))}</b> in ${SEASON_NAMES[s]}${note ? `: you can see ${esc(note)}` : ''}.`);
     $('#pv-reset').disabled = !(PREVIEW.bird || PREVIEW.tree || PREVIEW.season);
   }
   // même texte que MesangeWidget.java
-  const dayLabel = ms => { const d = new Date(ms), n = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - today()) / 864e5); return n === 0 ? "Aujourd'hui" : n === 1 ? 'Demain' : cap(fmt(d, { weekday: 'long', day: 'numeric', month: 'short' })); };
-  const hm = ms => fmt(new Date(ms), { hour: '2-digit', minute: '2-digit' });
+  const dayLabel = ms => { const d = new Date(ms), n = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - today()) / 864e5); return n === 0 ? tr("Aujourd'hui", 'Today') : n === 1 ? tr('Demain', 'Tomorrow') : cap(fmt(d, { weekday: 'long', day: 'numeric', month: 'short' })); };
+  const hm = ms => { const d = new Date(ms); return clock(d.getHours() * 60 + d.getMinutes()); };
   // branche du jour recopiée depuis l'en-tête (sans les identifiants ni les actions)
   const perchCopy = () => {
     const br = $('.perch .branch'); if (!br) return '';
@@ -5890,9 +6274,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { pa
     return c.outerHTML;
   };
   const whenShort = (o, now) => {
-    if (o.allDay) return o.s <= now ? "Aujourd'hui" : dayLabel(o.s);
-    if (o.s <= now) return "jusqu'à " + hm(o.e);
-    const d = dayLabel(o.s); return d === "Aujourd'hui" ? hm(o.s) : `${d === 'Demain' ? 'Demain' : cap(fmt(new Date(o.s), { weekday: 'short', day: 'numeric' }))} ${hm(o.s)}`;
+    if (o.allDay) return o.s <= now ? tr("Aujourd'hui", 'Today') : dayLabel(o.s);
+    if (o.s <= now) return tr("jusqu'à ", 'until ') + hm(o.e);
+    const d = dayLabel(o.s); return d === tr("Aujourd'hui", 'Today') ? hm(o.s) : `${d === tr('Demain', 'Tomorrow') ? d : cap(fmt(new Date(o.s), { weekday: 'short', day: 'numeric' }))} ${hm(o.s)}`;
   };
   // exemples pour voir le widget remplir ses lignes, sans toucher à l'agenda
   let wMode = 'mine';
@@ -5900,9 +6284,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { pa
     const n = new Date(), at = (d, hh, mm) => new Date(n.getFullYear(), n.getMonth(), n.getDate() + d, hh, mm).getTime(), H = n.getHours();
     const ev = (t, s, e, c, allDay = false) => ({ t, s, e, c: COL_HEX[c], allDay });
     const soon = at(0, Math.min(H + 1, 23), 0);
-    const list = [ev('Café avec Camille', soon, soon + 36e5, 'rougegorge'), ev('Anniversaire de Léa', at(1, 0, 0), at(2, 0, 0), 'chardonneret', true),
-      ev("Réunion d'équipe", at(1, 9, 30), at(1, 10, 30), 'mesange'), ev('Yoga', at(2, 18, 30), at(2, 19, 30), 'geai')];
-    return mode === 'one' ? list.slice(0, 1) : mode === 'busy' ? [ev('Rendez-vous chez le dentiste', at(0, H, 0), at(0, H + 1, 0) + 1, 'bouvreuil'), ...list] : [];
+    const list = [ev(tr('Café avec Camille', 'Coffee with Camille'), soon, soon + 36e5, 'rougegorge'), ev(tr('Anniversaire de Léa', "Léa's birthday"), at(1, 0, 0), at(2, 0, 0), 'chardonneret', true),
+      ev(tr("Réunion d'équipe", 'Team meeting'), at(1, 9, 30), at(1, 10, 30), 'mesange'), ev('Yoga', at(2, 18, 30), at(2, 19, 30), 'geai')];
+    return mode === 'one' ? list.slice(0, 1) : mode === 'busy' ? [ev(tr('Rendez-vous chez le dentiste', 'Dentist appointment'), at(0, H, 0), at(0, H + 1, 0) + 1, 'bouvreuil'), ...list] : [];
   };
   pv.querySelectorAll('#pv-wev button').forEach(x => x.addEventListener('click', () => { wMode = x.dataset.m; widget(); }));
   // moment forcé pour les deux widgets : midi ou 23 h, avec le visiteur de ce moment-là (sauf oiseau choisi dans le panneau)
@@ -5919,8 +6303,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { pa
     const pc = $('#wb-perch'); pc.dataset.season = shownSeason();
     pc.innerHTML = perchCopy() + `<span class="wb-bird">${birdSVG(b)}</span>`;
     $('#wb-list').innerHTML = up.length ? up.map(o => `<li style="--c:${o.c}"><i></i><span class="w">${esc(whenShort(o, now))}</span><span class="t">${esc(o.t)}</span></li>`).join('')
-      : `<li class="empty"><span class="none">Rien de prévu : profite de ta journée !</span></li>`;
-    $('#wb-name').textContent = b.name + (b.night ? ' · visiteur de la nuit' : ' · visiteur du jour');
+      : `<li class="empty"><span class="none">${tr('Rien de prévu : profite de ta journée !', 'Nothing planned: enjoy your day!')}</span></li>`;
+    $('#wb-name').textContent = b.name + (b.night ? tr(' · visiteur de la nuit', " · tonight's visitor") : tr(' · visiteur du jour', " · today's visitor"));
     pv.querySelectorAll('#pv-wev button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.m === wMode)));
     pv.querySelectorAll('#pv-wtime button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.t === wTime)));
     // second widget : le jardin (même texte que GardenWidget.java)
@@ -5966,7 +6350,7 @@ setTimeout(checkFestive, 400);
 setTimeout(() => {
   if (!showingExamples() || Object.keys(S.prefs.carnet || {}).length || !$('#toast').hidden || !$('#sheet').hidden) return;
   try { if (localStorage.getItem('mesange-tip-oiseau')) return; localStorage.setItem('mesange-tip-oiseau', '1'); } catch (e) { }
-  toast("Sur la branche, l'oiseau du jour vous attend : touchez-le pour le découvrir.");
+  toast(tr("Sur la branche, l'oiseau du jour vous attend : touchez-le pour le découvrir.", "Today's bird is waiting for you on the branch: tap it to discover it."));
 }, 2600);
 if ('serviceWorker' in navigator && window.top === window && /^https?:$/.test(location.protocol) && document.querySelector('link[rel="manifest"]')) {
   navigator.serviceWorker.register('sw.js').catch(() => { });

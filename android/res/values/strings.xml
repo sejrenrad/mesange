@@ -1,5 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Anglais : pour toutes les langues sauf le français (values-fr) -->
 <resources>
-    <string name="widget_desc">La branche du jour, l\'oiseau du moment et tes prochains événements</string>
-    <string name="garden_desc">Le jardin d\'observation : le visiteur du moment sur la mangeoire</string>
+    <string name="widget_desc">Today\'s branch, the current bird and your next events</string>
+    <string name="garden_desc">The observation garden: the current visitor on the bird table</string>
+    <string name="garden_label">Mésange garden</string>
+    <string name="garden_title">The garden</string>
+    <string name="new_bird">New!</string>
+    <string name="bird_now">Current bird</string>
+    <string name="bird_table">The current bird on the bird table</string>
+    <string name="empty">Nothing planned: enjoy your day!</string>
+    <string name="today">Today</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="until">until %1$s</string>
+    <string name="visitor_day">today\'s visitor</string>
+    <string name="visitor_night">tonight\'s visitor</string>
+    <string name="open_app">Open the app to see your visitor</string>
+    <string name="reminders">Reminders</string>
+    <string name="reminders_desc">Reminders for your events, with a bird song</string>
+    <string name="calendar">Calendar</string>
 </resources>

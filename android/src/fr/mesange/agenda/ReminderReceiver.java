@@ -29,14 +29,16 @@ public class ReminderReceiver extends BroadcastReceiver {
             GardenWidget.refresh(c);
             return;
         }
+        // le téléphone change de langue : les widgets suivent (les noms des oiseaux, eux, à la prochaine ouverture de l'appli)
+        if (Intent.ACTION_LOCALE_CHANGED.equals(action)) { MesangeWidget.refresh(c); GardenWidget.refresh(c); return; }
         if (!Reminders.ACTION.equals(action)) return;
         String bird = it.getStringExtra("bird") == null ? "" : it.getStringExtra("bird");
 
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel ch = new NotificationChannel(CHANNEL, "Rappels", NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("Rappels de tes événements, avec le chant d'un oiseau");
+            NotificationChannel ch = new NotificationChannel(CHANNEL, c.getString(R.string.reminders), NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription(c.getString(R.string.reminders_desc));
             ch.setSound(null, null);           // le chant est joué à part
             ch.enableVibration(true);
             nm.createNotificationChannel(ch);

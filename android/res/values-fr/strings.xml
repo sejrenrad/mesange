@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Français -->
+<resources>
+    <string name="widget_desc">La branche du jour, l\'oiseau du moment et tes prochains événements</string>
+    <string name="garden_desc">Le jardin d\'observation : le visiteur du moment sur la mangeoire</string>
+    <string name="garden_label">Jardin Mésange</string>
+    <string name="garden_title">Le jardin</string>
+    <string name="new_bird">Nouveau !</string>
+    <string name="bird_now">Oiseau du moment</string>
+    <string name="bird_table">L\'oiseau du moment sur la mangeoire</string>
+    <string name="empty">Rien de prévu : profite de ta journée !</string>
+    <string name="today">Aujourd\'hui</string>
+    <string name="tomorrow">Demain</string>
+    <string name="until">jusqu\'à %1$s</string>
+    <string name="visitor_day">visiteur du jour</string>
+    <string name="visitor_night">visiteur de la nuit</string>
+    <string name="open_app">Ouvre l\'appli pour voir ton visiteur</string>
+    <string name="reminders">Rappels</string>
+    <string name="reminders_desc">Rappels de tes événements, avec le chant d\'un oiseau</string>
+    <string name="calendar">Agenda</string>
+</resources>

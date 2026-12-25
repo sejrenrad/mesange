@@ -13,9 +13,7 @@ import android.widget.RemoteViews;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.text.SimpleDateFormat;
 import java.util.Calendar;
-import java.util.Date;
 import java.util.Locale;
 
 /** Widget : la date, la branche du jour avec l'oiseau du moment (mêmes tirages que dans l'appli) et les prochains événements. */
@@ -85,13 +83,13 @@ public class MesangeWidget extends AppWidgetProvider {
 
     static String cap(String s) { return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1); }
 
-    private static String dayLabel(long ms) {
+    private static String dayLabel(Context c, long ms) {
         Calendar a = Calendar.getInstance(), b = Calendar.getInstance();
         b.setTimeInMillis(ms);
         int diff = (int) Math.round((startOfDay(b) - startOfDay(a)) / 86400000.0);
-        if (diff == 0) return "Aujourd'hui";
-        if (diff == 1) return "Demain";
-        return cap(new SimpleDateFormat("EEEE d MMM", Locale.FRENCH).format(new Date(ms)));
+        if (diff == 0) return c.getString(R.string.today);
+        if (diff == 1) return c.getString(R.string.tomorrow);
+        return Lang.date("EEEE d MMM", ms);
     }
 
     private static long startOfDay(Calendar c) {
@@ -100,17 +98,14 @@ public class MesangeWidget extends AppWidgetProvider {
         return x.getTimeInMillis();
     }
 
-    private static String hm(long ms) { return new SimpleDateFormat("HH:mm", Locale.FRENCH).format(new Date(ms)); }
-
     /** Quand, en peu de mots : « 15:00 », « Demain 09:30 », « Mar. 20 09:30 », « jusqu'à 16:00 » (même texte que l'aperçu de l'artefact). */
-    private static String whenShort(JSONObject o, long now) {
+    private static String whenShort(Context c, JSONObject o, long now) {
         long s = o.optLong("s"), e = o.optLong("e");
-        if (o.optBoolean("allDay")) return s <= now ? "Aujourd'hui" : dayLabel(s);
-        if (s <= now) return "jusqu'à " + hm(e);
-        String d = dayLabel(s);
-        if (d.equals("Aujourd'hui")) return hm(s);
-        if (d.equals("Demain")) return "Demain " + hm(s);
-        return cap(new SimpleDateFormat("EEE d", Locale.FRENCH).format(new Date(s))) + " " + hm(s);
+        if (o.optBoolean("allDay")) return s <= now ? c.getString(R.string.today) : dayLabel(c, s);
+        if (s <= now) return c.getString(R.string.until, Lang.time(c, e));
+        String d = dayLabel(c, s);
+        if (d.equals(c.getString(R.string.today))) return Lang.time(c, s);
+        return (d.equals(c.getString(R.string.tomorrow)) ? d : Lang.date("EEE d", s)) + " " + Lang.time(c, s);
     }
 
     /** Saison du jour, mêmes bornes que seasonOf() dans la page. */
@@ -155,9 +150,9 @@ public class MesangeWidget extends AppWidgetProvider {
         v.setViewVisibility(R.id.w_sky, night ? View.VISIBLE : View.GONE);
         int ink = night ? 0xFFE8EEF8 : 0xFF1C2A21, sub = night ? 0xFFB9C6DC : 0xFF55665A, accent = night ? 0xFFA9C6EA : 0xFF2C6787;
 
-        v.setTextViewText(R.id.w_day, cap(new SimpleDateFormat("EEEE d", Locale.FRENCH).format(now.getTime())));
+        v.setTextViewText(R.id.w_day, Lang.date("EEEE d", t));
         v.setTextColor(R.id.w_day, ink);
-        v.setTextViewText(R.id.w_month, new SimpleDateFormat("MMM", Locale.FRENCH).format(now.getTime()));
+        v.setTextViewText(R.id.w_month, Lang.fr() ? Lang.date("MMM", t).toLowerCase(Locale.FRENCH) : Lang.date("MMM", t));
         v.setTextColor(R.id.w_month, accent);
 
         // la branche du jour (arbre et saison), et l'oiseau posé dessus
@@ -168,9 +163,9 @@ public class MesangeWidget extends AppWidgetProvider {
         if (bird != null) {
             int img = c.getResources().getIdentifier("bird_" + bird[0].replace('-', '_'), "drawable", pkg);
             if (img != 0) v.setImageViewResource(R.id.w_bird, img);
-            v.setTextViewText(R.id.w_bird_name, bird[1] + (night ? " · visiteur de la nuit" : " · visiteur du jour"));
+            v.setTextViewText(R.id.w_bird_name, bird[1] + " · " + c.getString(night ? R.string.visitor_night : R.string.visitor_day));
         } else {
-            v.setTextViewText(R.id.w_bird_name, "Ouvre l'appli pour voir ton visiteur");
+            v.setTextViewText(R.id.w_bird_name, c.getString(R.string.open_app));
         }
         v.setTextColor(R.id.w_bird_name, sub);
 
@@ -182,7 +177,7 @@ public class MesangeWidget extends AppWidgetProvider {
             if (o == null || o.optLong("e") <= t) continue;
             v.setViewVisibility(EV[n], View.VISIBLE);
             v.setInt(BAR[n], "setColorFilter", color(o.optString("c"), accent));
-            v.setTextViewText(WHEN[n], whenShort(o, t));
+            v.setTextViewText(WHEN[n], whenShort(c, o, t));
             v.setTextColor(WHEN[n], sub);
             v.setTextViewText(TITLE[n], o.optString("t"));
             v.setTextColor(TITLE[n], ink);

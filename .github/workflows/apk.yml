@@ -2,7 +2,7 @@ name: Build APK
 
 # Builds the Android app on every push to main, on demand, and for version tags.
 # The APK is attached to the run (Actions > Build APK > Artifacts).
-# A tag such as v1.18.1 also creates a release, only if the signing key is set.
+# A tag such as v1.19.0 also creates a release, only if the signing key is set.
 #
 # Optional repository secrets, to sign with the real key:
 #   KEYSTORE_BASE64    base64 of android/mesange.keystore
@@ -27,6 +27,9 @@ jobs:
       signed: ${{ steps.key.outputs.signed }}
     steps:
       - uses: actions/checkout@v7
+      - name: Check that every text exists in English
+        run: node tools/check_english.js
+
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

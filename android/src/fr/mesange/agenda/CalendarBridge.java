@@ -71,7 +71,7 @@ public class CalendarBridge {
             while (c != null && c.moveToNext()) {
                 JSONObject o = new JSONObject();
                 o.put("id", String.valueOf(c.getLong(0)));
-                o.put("name", c.getString(1) == null ? "Agenda" : c.getString(1));
+                o.put("name", c.getString(1) == null ? act.getString(R.string.calendar) : c.getString(1));
                 o.put("account", c.getString(2) == null ? "" : c.getString(2));
                 o.put("color", hex(c.getInt(3)));
                 o.put("writable", granted(Manifest.permission.WRITE_CALENDAR)
@@ -187,6 +187,13 @@ public class CalendarBridge {
 
     // ---------- rappels et widget
     static final int REQ_NOTIF = 43;
+
+    /** Langue et format d'heure du téléphone, pour que la page et les widgets fassent le même choix. */
+    @JavascriptInterface
+    public String lang() { return java.util.Locale.getDefault().toLanguageTag(); }
+
+    @JavascriptInterface
+    public boolean hour24() { return Lang.hour24(act); }
 
     @JavascriptInterface
     public void setReminders(String json) { Reminders.save(act, json); }

@@ -12,7 +12,7 @@
         android:layout_height="match_parent"
         android:scaleType="centerCrop"
         android:src="@drawable/garden_summer_day"
-        android:contentDescription="L'oiseau du moment sur la mangeoire" />
+        android:contentDescription="@string/bird_table" />
     <TextView
         android:id="@+id/g_name"
         android:layout_width="wrap_content"
@@ -20,7 +20,7 @@
         android:layout_marginStart="16dp"
         android:layout_marginTop="12dp"
         android:fontFamily="@font/young_serif"
-        android:text="Le jardin"
+        android:text="@string/garden_title"
         android:textColor="#1C2A21"
         android:textSize="22sp"
         android:maxLines="1" />
@@ -36,7 +36,7 @@
         android:paddingTop="3dp"
         android:paddingBottom="3dp"
         android:background="@drawable/g_new"
-        android:text="Nouveau !"
+        android:text="@string/new_bird"
         android:textColor="#FFFFFF"
         android:textSize="13sp"
         android:textStyle="bold"

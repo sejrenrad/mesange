@@ -64,7 +64,7 @@ public class GardenWidget extends AppWidgetProvider {
         // le nom de l'oiseau, et « Nouveau ! » seulement s'il n'est pas encore dans le carnet
         JSONObject carnet = w.optJSONObject("carnet");
         boolean isNew = bird != null && (carnet == null || carnet.optString(bird[0], "").isEmpty());
-        v.setTextViewText(R.id.g_name, bird != null ? bird[1] : "Le jardin");
+        v.setTextViewText(R.id.g_name, bird != null ? bird[1] : c.getString(R.string.garden_title));
         v.setTextColor(R.id.g_name, night ? 0xFFF2F5FA : 0xFF1C2A21);
         v.setViewVisibility(R.id.g_new, isNew ? View.VISIBLE : View.GONE);
 
