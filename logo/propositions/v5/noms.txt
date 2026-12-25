@@ -1,0 +1,6 @@
+a A · Vert (comme actuellement)
+b B · Vert, sur la branche
+c C · Corail
+d D · Ciel
+e E · Crème
+f F · Vert sapin
