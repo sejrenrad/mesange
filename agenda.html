@@ -194,7 +194,7 @@ svg{display:block}
 @keyframes v2beakC{0%{transform:rotate(0)}2.02%{transform:rotate(14deg)}4.45%{transform:rotate(8deg)}6.88%{transform:rotate(20deg)}9.31%{transform:rotate(10deg)}11.74%{transform:rotate(24deg)}14.17%{transform:rotate(12deg)}17.21%{transform:rotate(26deg)}26.32%{transform:rotate(26deg)}29.35%{transform:rotate(0deg)}33.4%{transform:rotate(0deg)}37.45%{transform:rotate(0deg)}39.47%{transform:rotate(24deg)}44.53%{transform:rotate(24deg)}46.56%{transform:rotate(0deg)}48.58%{transform:rotate(0deg)}50.61%{transform:rotate(0deg)}52.63%{transform:rotate(24deg)}57.69%{transform:rotate(24deg)}59.72%{transform:rotate(0deg)}63.16%{transform:rotate(0deg)}66.6%{transform:rotate(0deg)}68.62%{transform:rotate(20deg)}70.65%{transform:rotate(4deg)}72.67%{transform:rotate(20deg)}74.7%{transform:rotate(4deg)}76.72%{transform:rotate(20deg)}79.76%{transform:rotate(6deg)}82.79%{transform:rotate(26deg)}90.89%{transform:rotate(26deg)}93.93%{transform:rotate(0deg)}96.96%{transform:rotate(0deg)}100%{transform:rotate(0deg)}}
 @keyframes v2singC{0%{transform:rotate(-3deg)}2.02%{transform:rotate(-5.92deg) translateY(-.5px)}4.45%{transform:rotate(-4.84deg) translateY(-.5px)}6.88%{transform:rotate(-7deg) translateY(-.5px)}9.31%{transform:rotate(-5.2deg) translateY(-.5px)}11.74%{transform:rotate(-7.72deg) scale(1.012,1.03)}14.17%{transform:rotate(-5.56deg) translateY(-.5px)}17.21%{transform:rotate(-8.08deg) scale(1.012,1.03)}26.32%{transform:rotate(-8.08deg) scale(1.012,1.03)}29.35%{transform:rotate(-3.4deg)}33.4%{transform:rotate(-1.2deg)}37.45%{transform:rotate(-3.4deg)}39.47%{transform:rotate(-7.72deg) scale(1.012,1.03)}44.53%{transform:rotate(-7.72deg) scale(1.012,1.03)}46.56%{transform:rotate(-3.4deg)}48.58%{transform:rotate(-1.2deg)}50.61%{transform:rotate(-3.4deg)}52.63%{transform:rotate(-7.72deg) scale(1.012,1.03)}57.69%{transform:rotate(-7.72deg) scale(1.012,1.03)}59.72%{transform:rotate(-3.4deg)}63.16%{transform:rotate(2deg)}66.6%{transform:rotate(-3.4deg)}68.62%{transform:rotate(-7deg) translateY(-.5px)}70.65%{transform:rotate(-4.12deg) translateY(-.5px)}72.67%{transform:rotate(-7deg) translateY(-.5px)}74.7%{transform:rotate(-4.12deg) translateY(-.5px)}76.72%{transform:rotate(-7deg) translateY(-.5px)}79.76%{transform:rotate(-4.48deg) translateY(-.5px)}82.79%{transform:rotate(-8.08deg) scale(1.012,1.03)}90.89%{transform:rotate(-8.08deg) scale(1.012,1.03)}93.93%{transform:rotate(-3.4deg)}96.96%{transform:rotate(-1.2deg)}100%{transform:rotate(-3.4deg)}}
 /* SING:fin */
-.wg{transform-box:fill-box;transform-origin:88% 12%}
+.wg{transform-box:view-box}   /* l'origine (l'épaule) est posée par le moteur de dessin */
 .happy .wg{animation:v2wing var(--pw,3.1s) ease-in-out infinite}
 @keyframes v2wing{0%,100%{transform:rotate(0)}4%{transform:rotate(-15deg)}8%{transform:rotate(-4deg)}12%{transform:rotate(-17deg)}16%{transform:rotate(-5deg)}20%{transform:rotate(-12deg)}26%{transform:rotate(0)}
   62%{transform:rotate(0)}66%{transform:rotate(-9deg)}71%{transform:rotate(0)}}
@@ -1722,7 +1722,10 @@ const BIRD_ART = (() => {
         + (W.bar2 ? k.F(k.bp(SEC), W.bar2) + k.F(k.bp(SECin), secC) : k.F(k.bp(SEC), secC)) + (W.bar ? k.F(k.bp(COV), W.bar) + k.F(k.bp(COVin), covC) : k.F(k.bp(COV), covC));
       if (W.x) w += W.x(k);
     }
-    p += `<g class="wg"><g clip-path="url(#${P}w)">${w}<path fill-rule="evenodd" d="M-60 -60H200V160H-60Z${wingD}" transform="translate(-.8 1.5)" fill="#FFF" opacity="${dark ? .14 : .2}"/></g></g>`;
+    // pivot de l'aile : son épaule (avant et haut de son tracé). Pas la boîte du groupe, que le grand cadre du liseré ci-dessous agrandit
+    const wn = wingD.match(/-?\d*\.?\d+/g).map(Number), wx = wn.filter((_, i) => i % 2 === 0), wy = wn.filter((_, i) => i % 2);
+    const sh = [Math.min(...wx) + (Math.max(...wx) - Math.min(...wx)) * .88, Math.min(...wy) + (Math.max(...wy) - Math.min(...wy)) * .12];
+    p += `<g class="wg" style="transform-origin:${r1(sh[0])}px ${r1(sh[1])}px"><g clip-path="url(#${P}w)">${w}<path fill-rule="evenodd" d="M-60 -60H200V160H-60Z${wingD}" transform="translate(-.8 1.5)" fill="#FFF" opacity="${dark ? .14 : .2}"/></g></g>`;
     // œil rond : blanc, pupille un peu vers l'avant, deux reflets
     const [eu, ev, er] = (A.g && A.g.eye) || DEF.eye, E = g.h(eu, ev), R = er * g.hr / 16;
     const W2 = R * 1.42, Pp = [E[0] + W2 * .14, E[1] + W2 * .03];
@@ -4669,7 +4672,7 @@ function closeSheet() {
 // la feuille redescend : c'est une copie inerte qui s'anime, la vraie est déjà fermée (le reste de l'appli n'attend pas)
 function leaveSheet(sh, sc) {
   const g = sh.cloneNode(true), v = sc.cloneNode(false), top = sh.scrollTop, from = sh.style.transform || 'translateY(0)', op = getComputedStyle(sc).opacity;
-  for (const n of [g, v, ...g.querySelectorAll('[id]')]) n.removeAttribute('id');
+  for (const n of [g, v, ...g.querySelectorAll('[id]')]) if (!n.closest('defs, clipPath, mask, linearGradient, radialGradient, pattern, filter')) n.removeAttribute('id');
   for (const n of [g, v]) { n.removeAttribute('data-act'); n.classList.add('ghost'); n.setAttribute('aria-hidden', 'true'); }
   g.inert = true;
   sc.after(v); sh.after(g); g.scrollTop = top;
